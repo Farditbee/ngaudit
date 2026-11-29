@@ -35,9 +35,9 @@ class AnevTabulasiTest extends TestCase
             ->assertSee('PER BIDANG TAHAP 1')
             ->assertSee('PER BIDANG TAHAP 2')
             ->assertSee('OPERASIONAL')
-            ->assertSee('SDM')
+            ->assertSee('SUMBER DAYA MANUSIA')
             ->assertSee('LOGISTIK')
-            ->assertSee('GARKEU')
+            ->assertSee('MANAJEMEN ANGGARAN DAN KEUANGAN')
             ->assertSee('TOTAL');
 
         $this->actingAs($user)->get(route('anev.kecamatan'))
@@ -168,7 +168,8 @@ class AnevTabulasiTest extends TestCase
         $this->assertEquals('1', $tahap1['tahap']);
         $this->assertEquals('2026-03-03 s.d 2026-03-04', $tahap1['date_range']);
 
-        $operasionalRow = collect($tahap1['rows'])->firstWhere('bidang', 'OPERASIONAL');
+        $operasionalRow = collect($tahap1['rows'])->firstWhere('bidang', 'Operasional')
+            ?: collect($tahap1['rows'])->firstWhere('bidang', 'OPERASIONAL');
         $this->assertNotNull($operasionalRow);
         $this->assertEquals(1, $operasionalRow['belum']);
         $this->assertEquals(2, $operasionalRow['sudah']);
@@ -184,7 +185,7 @@ class AnevTabulasiTest extends TestCase
 
         // Assert Table 2 (Satker / Dinas rows)
         $response->assertSee('TEMUAN BIDANG JEMEN')
-            ->assertSee('OPSNAL')
+            ->assertSee('OPERASIONAL')
             ->assertSee('JUMLAH');
 
         $this->assertNotEmpty($tahap1['satker_rows']);

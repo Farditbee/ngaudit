@@ -86,6 +86,10 @@ class AnevTabulasiController extends Controller
             $dateRange = "{$minMulai} s.d {$maxAkhir}";
         }
 
+        if (! empty($filters['dari']) || ! empty($filters['sampai'])) {
+            $dateRange = ($filters['dari'] ?: 'Awal').' s.d '.($filters['sampai'] ?: 'Akhir');
+        }
+
         // 2. Ambil master semua Dinas atau Kecamatan sesuai lingkup
         $masterQuery = StrukturPerangkatDaerah::query()->where('level', 1);
         if ($lingkup === 'Kecamatan') {
@@ -116,9 +120,12 @@ class AnevTabulasiController extends Controller
                         'id' => $child->id,
                         'nama_sub' => $cName,
                         'opsnal' => 0,
+                        'operasional' => 0,
                         'sdm' => 0,
+                        'sumber_daya_manusia' => 0,
                         'logistik' => 0,
                         'garkeu' => 0,
+                        'manajemen_anggaran_dan_keuangan' => 0,
                         'jumlah' => 0,
                     ];
                 }
@@ -128,9 +135,12 @@ class AnevTabulasiController extends Controller
                 'id' => $unit->id,
                 'satker' => $sName,
                 'opsnal' => 0,
+                'operasional' => 0,
                 'sdm' => 0,
+                'sumber_daya_manusia' => 0,
                 'logistik' => 0,
                 'garkeu' => 0,
+                'manajemen_anggaran_dan_keuangan' => 0,
                 'jumlah' => 0,
                 '_sub_map' => $subMap,
             ];
@@ -156,9 +166,12 @@ class AnevTabulasiController extends Controller
                     'id' => $sprin->struktur_perangkat_daerah_id,
                     'satker' => $sName,
                     'opsnal' => 0,
+                    'operasional' => 0,
                     'sdm' => 0,
+                    'sumber_daya_manusia' => 0,
                     'logistik' => 0,
                     'garkeu' => 0,
+                    'manajemen_anggaran_dan_keuangan' => 0,
                     'jumlah' => 0,
                     '_sub_map' => [],
                 ];
@@ -222,12 +235,12 @@ class AnevTabulasiController extends Controller
             ])
             ->get();
 
-        // 4. Mapping 4 Bidang standar
+        // 4. Mapping 4 Bidang standar (Nama Asli Sesuai PKA)
         $bidangMap = [
-            'OPERASIONAL' => ['belum' => 0, 'sudah' => 0, 'koreksi' => 0, 'belum_selesai' => 0, 'selesai' => 0, 'total' => 0],
-            'SDM' => ['belum' => 0, 'sudah' => 0, 'koreksi' => 0, 'belum_selesai' => 0, 'selesai' => 0, 'total' => 0],
-            'LOGISTIK' => ['belum' => 0, 'sudah' => 0, 'koreksi' => 0, 'belum_selesai' => 0, 'selesai' => 0, 'total' => 0],
-            'GARKEU' => ['belum' => 0, 'sudah' => 0, 'koreksi' => 0, 'belum_selesai' => 0, 'selesai' => 0, 'total' => 0],
+            'Operasional' => ['belum' => 0, 'sudah' => 0, 'koreksi' => 0, 'belum_selesai' => 0, 'selesai' => 0, 'total' => 0],
+            'Sumber Daya Manusia' => ['belum' => 0, 'sudah' => 0, 'koreksi' => 0, 'belum_selesai' => 0, 'selesai' => 0, 'total' => 0],
+            'Logistik' => ['belum' => 0, 'sudah' => 0, 'koreksi' => 0, 'belum_selesai' => 0, 'selesai' => 0, 'total' => 0],
+            'Manajemen Anggaran dan Keuangan' => ['belum' => 0, 'sudah' => 0, 'koreksi' => 0, 'belum_selesai' => 0, 'selesai' => 0, 'total' => 0],
         ];
 
         foreach ($tabulasis as $t) {
@@ -288,29 +301,38 @@ class AnevTabulasiController extends Controller
                     'id' => null,
                     'nama_sub' => $subName,
                     'opsnal' => 0,
+                    'operasional' => 0,
                     'sdm' => 0,
+                    'sumber_daya_manusia' => 0,
                     'logistik' => 0,
                     'garkeu' => 0,
+                    'manajemen_anggaran_dan_keuangan' => 0,
                     'jumlah' => 0,
                 ];
             }
 
             match ($key) {
-                'OPERASIONAL' => [
+                'Operasional' => [
                     $satkerMap[$satkerName]['opsnal']++,
+                    $satkerMap[$satkerName]['operasional']++,
                     $satkerMap[$satkerName]['_sub_map'][$subName]['opsnal']++,
+                    $satkerMap[$satkerName]['_sub_map'][$subName]['operasional']++,
                 ],
-                'SDM' => [
+                'Sumber Daya Manusia' => [
                     $satkerMap[$satkerName]['sdm']++,
+                    $satkerMap[$satkerName]['sumber_daya_manusia']++,
                     $satkerMap[$satkerName]['_sub_map'][$subName]['sdm']++,
+                    $satkerMap[$satkerName]['_sub_map'][$subName]['sumber_daya_manusia']++,
                 ],
-                'LOGISTIK' => [
+                'Logistik' => [
                     $satkerMap[$satkerName]['logistik']++,
                     $satkerMap[$satkerName]['_sub_map'][$subName]['logistik']++,
                 ],
-                'GARKEU' => [
+                'Manajemen Anggaran dan Keuangan' => [
                     $satkerMap[$satkerName]['garkeu']++,
+                    $satkerMap[$satkerName]['manajemen_anggaran_dan_keuangan']++,
                     $satkerMap[$satkerName]['_sub_map'][$subName]['garkeu']++,
+                    $satkerMap[$satkerName]['_sub_map'][$subName]['manajemen_anggaran_dan_keuangan']++,
                 ],
                 default => null,
             };
@@ -336,9 +358,12 @@ class AnevTabulasiController extends Controller
         $satkerRows = [];
         $satkerTotal = [
             'opsnal' => 0,
+            'operasional' => 0,
             'sdm' => 0,
+            'sumber_daya_manusia' => 0,
             'logistik' => 0,
             'garkeu' => 0,
+            'manajemen_anggaran_dan_keuangan' => 0,
             'jumlah' => 0,
         ];
 
@@ -359,18 +384,24 @@ class AnevTabulasiController extends Controller
                     'no' => 1,
                     'nama_sub' => 'Unit Induk',
                     'opsnal' => $sCounts['opsnal'],
+                    'operasional' => $sCounts['operasional'],
                     'sdm' => $sCounts['sdm'],
+                    'sumber_daya_manusia' => $sCounts['sumber_daya_manusia'],
                     'logistik' => $sCounts['logistik'],
                     'garkeu' => $sCounts['garkeu'],
+                    'manajemen_anggaran_dan_keuangan' => $sCounts['manajemen_anggaran_dan_keuangan'],
                     'jumlah' => $sCounts['jumlah'],
                 ];
             }
 
             $satkerRows[] = array_merge(['no' => $no++], $sCounts, ['sub_units' => $subRows]);
             $satkerTotal['opsnal'] += $sCounts['opsnal'];
+            $satkerTotal['operasional'] += $sCounts['operasional'];
             $satkerTotal['sdm'] += $sCounts['sdm'];
+            $satkerTotal['sumber_daya_manusia'] += $sCounts['sumber_daya_manusia'];
             $satkerTotal['logistik'] += $sCounts['logistik'];
             $satkerTotal['garkeu'] += $sCounts['garkeu'];
+            $satkerTotal['manajemen_anggaran_dan_keuangan'] += $sCounts['manajemen_anggaran_dan_keuangan'];
             $satkerTotal['jumlah'] += $sCounts['jumlah'];
         }
 
@@ -393,29 +424,29 @@ class AnevTabulasiController extends Controller
     }
 
     /**
-     * Normalisasi nama bidang ke 4 kategori standar.
+     * Normalisasi nama bidang ke 4 kategori standar (menggunakan nama asli sesuai PKA).
      */
     protected function normalizeBidang(string $bidang): string
     {
-        $lower = strtolower(trim($bidang));
+        $upper = strtoupper(trim($bidang));
 
-        if (str_contains($lower, 'operasional')) {
-            return 'OPERASIONAL';
+        if (str_contains($upper, 'OPERASIONAL') || str_contains($upper, 'OPSNAL')) {
+            return 'Operasional';
         }
 
-        if (str_contains($lower, 'sumber daya manusia') || str_contains($lower, 'sdm')) {
-            return 'SDM';
+        if (str_contains($upper, 'SUMBER DAYA MANUSIA') || str_contains($upper, 'SDM')) {
+            return 'Sumber Daya Manusia';
         }
 
-        if (str_contains($lower, 'logistik')) {
-            return 'LOGISTIK';
+        if (str_contains($upper, 'LOGISTIK') || str_contains($upper, 'LOG')) {
+            return 'Logistik';
         }
 
-        if (str_contains($lower, 'anggaran') || str_contains($lower, 'keuangan') || str_contains($lower, 'garkeu')) {
-            return 'GARKEU';
+        if (str_contains($upper, 'ANGGARAN') || str_contains($upper, 'KEUANGAN') || str_contains($upper, 'GARKEU')) {
+            return 'Manajemen Anggaran dan Keuangan';
         }
 
-        return ! empty($bidang) ? strtoupper($bidang) : 'OPERASIONAL';
+        return ! empty($bidang) ? trim($bidang) : 'Operasional';
     }
 
     /**

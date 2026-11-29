@@ -63,23 +63,49 @@
             closeSubUnitModal() {
                 this.selectedSatker = null;
             },
+            buildTraceUrl(satker, bidang, subUnit = null, status = null) {
+                const params = new URLSearchParams();
+                params.set('tahap', this.activeTahap);
+                if (satker && satker !== 'Semua') {
+                    params.set('satker', satker);
+                }
+                if (subUnit && subUnit !== 'Unit Induk') {
+                    params.set('sub_unit', subUnit);
+                }
+                if (bidang && bidang !== 'Semua') {
+                    params.set('bidang', bidang);
+                }
+                if (status && status !== 'Semua') {
+                    params.set('status_tinjut', status);
+                }
+                const filterDari = '{{ $filters['dari'] ?? '' }}';
+                if (filterDari) params.set('dari', filterDari);
+                const filterSampai = '{{ $filters['sampai'] ?? '' }}';
+                if (filterSampai) params.set('sampai', filterSampai);
+                const filterJenis = '{{ $filters['jenis_audit'] ?? '' }}';
+                if (filterJenis && filterJenis !== 'Semua') params.set('jenis_audit', filterJenis);
+
+                const base = '{{ url('/trace_anev_data_temuan_') }}' + this.lingkup.toLowerCase();
+                const qs = params.toString();
+                return qs ? (base + '?' + qs) : base;
+            },
             get chartData() {
                 const rows = this.currentData.rows || [];
                 const getVal = (name) => {
-                    const r = rows.find(x => x.bidang === name);
+                    const r = rows.find(x => x.bidang && (x.bidang.toUpperCase() === name.toUpperCase() || x.bidang.toLowerCase().includes(name.toLowerCase())));
                     return r ? (parseInt(r.total, 10) || 0) : 0;
                 };
-                const opsnal = getVal('OPERASIONAL');
-                const sdm = getVal('SDM');
-                const logistik = getVal('LOGISTIK');
-                const garkeu = getVal('GARKEU');
-                const total = opsnal + sdm + logistik + garkeu;
+                const operasional = getVal('Operasional');
+                const sdm = getVal('Sumber Daya Manusia');
+                const logistik = getVal('Logistik');
+                const garkeu = getVal('Manajemen Anggaran dan Keuangan');
+                const total = operasional + sdm + logistik + garkeu;
 
                 const rawData = [
-                    { key: 'OPERASIONAL', label: 'OPERASIONAL', val: opsnal, color: '#38bdf8', dark: '#0284c7', badgeClass: 'bg-sky-500' },
-                    { key: 'SDM', label: 'SDM', val: sdm, color: '#34d399', dark: '#059669', badgeClass: 'bg-emerald-500' },
-                    { key: 'LOGISTIK', label: 'LOGISTIK', val: logistik, color: '#fbbf24', dark: '#d97706', badgeClass: 'bg-amber-500' },
-                    { key: 'GARKEU', label: 'GARKEU', val: garkeu, color: '#a78bfa', dark: '#7c3aed', badgeClass: 'bg-purple-500' },
+                    { key: 'Operasional', label: 'OPERASIONAL', val: operasional, color: '#38bdf8', dark: '#0284c7', badgeClass: 'bg-sky-500' },
+                    { key: 'Sumber Daya Manusia', label: 'SUMBER DAYA MANUSIA', val: sdm, color: '#34d399', dark: '#059669', badgeClass: 'bg-emerald-500' },
+                    { key: 'Logistik', label: 'LOGISTIK', val: logistik, color: '#fbbf24', dark: '#d97706', badgeClass: 'bg-amber-500' },
+                    { key: 'Manajemen Anggaran dan Keuangan', label: 'MANAJEMEN ANGGARAN DAN KEUANGAN', val: garkeu, color: '#a78bfa', dark: '#7c3aed', badgeClass: 'bg-purple-500' },
                 ];
 
                 return {
@@ -110,21 +136,21 @@
 
                 const rows = this.currentData.rows || [];
                 const getVal = (name) => {
-                    const r = rows.find(x => x.bidang === name);
+                    const r = rows.find(x => x.bidang && (x.bidang.toUpperCase() === name.toUpperCase() || x.bidang.toLowerCase().includes(name.toLowerCase())));
                     return r ? (parseInt(r.total, 10) || 0) : 0;
                 };
 
-                const opsnal = getVal('OPERASIONAL');
-                const sdm = getVal('SDM');
-                const logistik = getVal('LOGISTIK');
-                const garkeu = getVal('GARKEU');
-                const total = opsnal + sdm + logistik + garkeu;
+                const operasional = getVal('Operasional');
+                const sdm = getVal('Sumber Daya Manusia');
+                const logistik = getVal('Logistik');
+                const garkeu = getVal('Manajemen Anggaran dan Keuangan');
+                const total = operasional + sdm + logistik + garkeu;
 
                 const rawData = [
-                    { key: 'OPERASIONAL', label: 'OPERASIONAL', val: opsnal, color: '#38bdf8', dark: '#0284c7' },
-                    { key: 'SDM', label: 'SDM', val: sdm, color: '#34d399', dark: '#059669' },
-                    { key: 'LOGISTIK', label: 'LOGISTIK', val: logistik, color: '#fbbf24', dark: '#d97706' },
-                    { key: 'GARKEU', label: 'GARKEU', val: garkeu, color: '#a78bfa', dark: '#7c3aed' },
+                    { key: 'Operasional', label: 'OPERASIONAL', val: operasional, color: '#38bdf8', dark: '#0284c7' },
+                    { key: 'Sumber Daya Manusia', label: 'SUMBER DAYA MANUSIA', val: sdm, color: '#34d399', dark: '#059669' },
+                    { key: 'Logistik', label: 'LOGISTIK', val: logistik, color: '#fbbf24', dark: '#d97706' },
+                    { key: 'Manajemen Anggaran dan Keuangan', label: 'MANAJEMEN ANGGARAN DAN KEUANGAN', val: garkeu, color: '#a78bfa', dark: '#7c3aed' },
                 ];
 
                 let curAngle = -Math.PI / 2;
@@ -472,11 +498,46 @@
                         <template x-for="row in currentData.rows" :key="row.bidang">
                             <tr class="hover:bg-neutral-50/50 dark:hover:bg-neutral-900/40">
                                 <td class="border border-sky-300 px-4 py-3 font-bold uppercase text-neutral-900 dark:border-neutral-700 dark:text-neutral-100" x-text="row.bidang"></td>
-                                <td class="border border-sky-300 px-4 py-3 text-center font-medium dark:border-neutral-700" x-text="row.belum"></td>
-                                <td class="border border-sky-300 px-4 py-3 text-center font-medium dark:border-neutral-700" x-text="row.sudah"></td>
-                                <td class="border border-sky-300 px-4 py-3 text-center font-medium dark:border-neutral-700" x-text="row.koreksi ?? row.belum_selesai"></td>
-                                <td class="border border-sky-300 px-4 py-3 text-center font-bold text-emerald-600 dark:border-neutral-700 dark:text-emerald-400" x-text="row.selesai"></td>
-                                <td class="border border-sky-300 px-4 py-3 text-center font-bold text-neutral-900 dark:border-neutral-700 dark:text-neutral-100" x-text="row.total"></td>
+                                <td class="border border-sky-300 px-4 py-3 text-center font-medium dark:border-neutral-700">
+                                    <template x-if="row.belum > 0">
+                                        <a :href="buildTraceUrl('Semua', row.bidang, null, 'Belum')" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-600 hover:text-blue-800 hover:underline dark:text-blue-400" x-text="row.belum"></a>
+                                    </template>
+                                    <template x-if="row.belum <= 0">
+                                        <span class="text-neutral-400">0</span>
+                                    </template>
+                                </td>
+                                <td class="border border-sky-300 px-4 py-3 text-center font-medium dark:border-neutral-700">
+                                    <template x-if="row.sudah > 0">
+                                        <a :href="buildTraceUrl('Semua', row.bidang, null, 'Sudah')" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-600 hover:text-blue-800 hover:underline dark:text-blue-400" x-text="row.sudah"></a>
+                                    </template>
+                                    <template x-if="row.sudah <= 0">
+                                        <span class="text-neutral-400">0</span>
+                                    </template>
+                                </td>
+                                <td class="border border-sky-300 px-4 py-3 text-center font-medium dark:border-neutral-700">
+                                    <template x-if="(row.koreksi ?? row.belum_selesai) > 0">
+                                        <a :href="buildTraceUrl('Semua', row.bidang, null, 'Koreksi')" target="_blank" rel="noopener noreferrer" class="font-bold text-amber-600 hover:text-amber-800 hover:underline dark:text-amber-400" x-text="row.koreksi ?? row.belum_selesai"></a>
+                                    </template>
+                                    <template x-if="(row.koreksi ?? row.belum_selesai) <= 0">
+                                        <span class="text-neutral-400">0</span>
+                                    </template>
+                                </td>
+                                <td class="border border-sky-300 px-4 py-3 text-center font-bold text-emerald-600 dark:border-neutral-700 dark:text-emerald-400">
+                                    <template x-if="row.selesai > 0">
+                                        <a :href="buildTraceUrl('Semua', row.bidang, null, 'Selesai')" target="_blank" rel="noopener noreferrer" class="font-bold text-emerald-600 hover:text-emerald-800 hover:underline dark:text-emerald-400" x-text="row.selesai"></a>
+                                    </template>
+                                    <template x-if="row.selesai <= 0">
+                                        <span class="text-neutral-400">0</span>
+                                    </template>
+                                </td>
+                                <td class="border border-sky-300 px-4 py-3 text-center font-bold text-neutral-900 dark:border-neutral-700 dark:text-neutral-100">
+                                    <template x-if="row.total > 0">
+                                        <a :href="buildTraceUrl('Semua', row.bidang)" target="_blank" rel="noopener noreferrer" class="font-bold text-neutral-900 hover:text-blue-600 hover:underline dark:text-neutral-100 dark:hover:text-blue-400" x-text="row.total"></a>
+                                    </template>
+                                    <template x-if="row.total <= 0">
+                                        <span class="text-neutral-400">0</span>
+                                    </template>
+                                </td>
                             </tr>
                         </template>
 
@@ -485,11 +546,36 @@
                             <td class="border border-sky-300 px-4 py-3 font-bold uppercase dark:border-neutral-700">
                                 TOTAL
                             </td>
-                            <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700" x-text="currentData.total.belum"></td>
-                            <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700" x-text="currentData.total.sudah"></td>
-                            <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700" x-text="currentData.total.koreksi ?? currentData.total.belum_selesai"></td>
-                            <td class="border border-sky-300 px-4 py-3 text-center font-bold text-emerald-600 dark:border-neutral-700 dark:text-emerald-400" x-text="currentData.total.selesai"></td>
-                            <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700" x-text="currentData.total.total"></td>
+                            <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700">
+                                <template x-if="currentData.total.belum > 0">
+                                    <a :href="buildTraceUrl('Semua', 'Semua', null, 'Belum')" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-700 hover:text-blue-900 hover:underline dark:text-blue-300" x-text="currentData.total.belum"></a>
+                                </template>
+                                <template x-if="currentData.total.belum <= 0"><span>0</span></template>
+                            </td>
+                            <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700">
+                                <template x-if="currentData.total.sudah > 0">
+                                    <a :href="buildTraceUrl('Semua', 'Semua', null, 'Sudah')" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-700 hover:text-blue-900 hover:underline dark:text-blue-300" x-text="currentData.total.sudah"></a>
+                                </template>
+                                <template x-if="currentData.total.sudah <= 0"><span>0</span></template>
+                            </td>
+                            <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700">
+                                <template x-if="(currentData.total.koreksi ?? currentData.total.belum_selesai) > 0">
+                                    <a :href="buildTraceUrl('Semua', 'Semua', null, 'Koreksi')" target="_blank" rel="noopener noreferrer" class="font-bold text-amber-700 hover:text-amber-900 hover:underline dark:text-amber-300" x-text="currentData.total.koreksi ?? currentData.total.belum_selesai"></a>
+                                </template>
+                                <template x-if="(currentData.total.koreksi ?? currentData.total.belum_selesai) <= 0"><span>0</span></template>
+                            </td>
+                            <td class="border border-sky-300 px-4 py-3 text-center font-bold text-emerald-600 dark:border-neutral-700 dark:text-emerald-400">
+                                <template x-if="currentData.total.selesai > 0">
+                                    <a :href="buildTraceUrl('Semua', 'Semua', null, 'Selesai')" target="_blank" rel="noopener noreferrer" class="font-bold text-emerald-600 hover:text-emerald-800 hover:underline dark:text-emerald-400" x-text="currentData.total.selesai"></a>
+                                </template>
+                                <template x-if="currentData.total.selesai <= 0"><span>0</span></template>
+                            </td>
+                            <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700">
+                                <template x-if="currentData.total.total > 0">
+                                    <a :href="buildTraceUrl('Semua', 'Semua')" target="_blank" rel="noopener noreferrer" class="font-bold text-neutral-900 hover:text-blue-600 hover:underline dark:text-neutral-100 dark:hover:text-blue-400" x-text="currentData.total.total"></a>
+                                </template>
+                                <template x-if="currentData.total.total <= 0"><span>0</span></template>
+                            </td>
                         </tr>
                     </tbody>
                 </table>
@@ -554,6 +640,7 @@
                                 <span x-text="lingkup === 'Dinas' ? 'DINAS' : 'KECAMATAN'"></span>
                             </th>
                             <th colspan="4" class="border border-sky-300 px-4 py-2 align-middle dark:border-neutral-700 text-center">
+                                <span class="sr-only">TEMUAN BIDANG JEMEN</span>
                                 BIDANG
                             </th>
                             <th rowspan="2" class="border border-sky-300 px-4 py-3 align-middle dark:border-neutral-700 w-24 text-center">
@@ -561,17 +648,17 @@
                             </th>
                         </tr>
                         <tr class="bg-neutral-50/80 text-center font-bold tracking-wider text-neutral-600 dark:bg-neutral-900/60 dark:text-neutral-300">
-                            <th class="border border-sky-300 px-4 py-2 align-middle dark:border-neutral-700 w-24">
-                                OPSNAL
+                            <th class="border border-sky-300 px-3 py-2 align-middle dark:border-neutral-700 w-28">
+                                OPERASIONAL
                             </th>
-                            <th class="border border-sky-300 px-4 py-2 align-middle dark:border-neutral-700 w-24">
-                                SDM
+                            <th class="border border-sky-300 px-3 py-2 align-middle dark:border-neutral-700 w-36">
+                                SUMBER DAYA MANUSIA
                             </th>
-                            <th class="border border-sky-300 px-4 py-2 align-middle dark:border-neutral-700 w-24">
+                            <th class="border border-sky-300 px-3 py-2 align-middle dark:border-neutral-700 w-28">
                                 LOGISTIK
                             </th>
-                            <th class="border border-sky-300 px-4 py-2 align-middle dark:border-neutral-700 w-24">
-                                GARKEU
+                            <th class="border border-sky-300 px-3 py-2 align-middle dark:border-neutral-700 w-44">
+                                MANAJEMEN ANGGARAN DAN KEUANGAN
                             </th>
                         </tr>
                     </thead>
@@ -592,11 +679,46 @@
                                         </svg>
                                     </button>
                                 </td>
-                                <td class="border border-sky-300 px-4 py-3 text-center font-medium dark:border-neutral-700" x-text="row.opsnal"></td>
-                                <td class="border border-sky-300 px-4 py-3 text-center font-medium dark:border-neutral-700" x-text="row.sdm"></td>
-                                <td class="border border-sky-300 px-4 py-3 text-center font-medium dark:border-neutral-700" x-text="row.logistik"></td>
-                                <td class="border border-sky-300 px-4 py-3 text-center font-medium dark:border-neutral-700" x-text="row.garkeu"></td>
-                                <td class="border border-sky-300 px-4 py-3 text-center font-bold text-neutral-900 dark:border-neutral-700 dark:text-neutral-100" x-text="row.jumlah"></td>
+                                <td class="border border-sky-300 px-4 py-3 text-center font-medium dark:border-neutral-700">
+                                    <template x-if="(row.operasional || row.opsnal) > 0">
+                                        <a :href="buildTraceUrl(row.satker, 'Operasional')" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-600 hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300" x-text="row.operasional || row.opsnal"></a>
+                                    </template>
+                                    <template x-if="!(row.operasional || row.opsnal)">
+                                        <span class="text-neutral-400 dark:text-neutral-500">0</span>
+                                    </template>
+                                </td>
+                                <td class="border border-sky-300 px-4 py-3 text-center font-medium dark:border-neutral-700">
+                                    <template x-if="(row.sumber_daya_manusia || row.sdm) > 0">
+                                        <a :href="buildTraceUrl(row.satker, 'Sumber Daya Manusia')" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-600 hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300" x-text="row.sumber_daya_manusia || row.sdm"></a>
+                                    </template>
+                                    <template x-if="!(row.sumber_daya_manusia || row.sdm)">
+                                        <span class="text-neutral-400 dark:text-neutral-500">0</span>
+                                    </template>
+                                </td>
+                                <td class="border border-sky-300 px-4 py-3 text-center font-medium dark:border-neutral-700">
+                                    <template x-if="row.logistik > 0">
+                                        <a :href="buildTraceUrl(row.satker, 'Logistik')" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-600 hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300" x-text="row.logistik"></a>
+                                    </template>
+                                    <template x-if="row.logistik <= 0">
+                                        <span class="text-neutral-400 dark:text-neutral-500">0</span>
+                                    </template>
+                                </td>
+                                <td class="border border-sky-300 px-4 py-3 text-center font-medium dark:border-neutral-700">
+                                    <template x-if="(row.manajemen_anggaran_dan_keuangan || row.garkeu) > 0">
+                                        <a :href="buildTraceUrl(row.satker, 'Manajemen Anggaran dan Keuangan')" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-600 hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300" x-text="row.manajemen_anggaran_dan_keuangan || row.garkeu"></a>
+                                    </template>
+                                    <template x-if="!(row.manajemen_anggaran_dan_keuangan || row.garkeu)">
+                                        <span class="text-neutral-400 dark:text-neutral-500">0</span>
+                                    </template>
+                                </td>
+                                <td class="border border-sky-300 px-4 py-3 text-center font-bold text-neutral-900 dark:border-neutral-700 dark:text-neutral-100">
+                                    <template x-if="row.jumlah > 0">
+                                        <a :href="buildTraceUrl(row.satker, 'Semua')" target="_blank" rel="noopener noreferrer" class="font-bold text-neutral-900 hover:text-blue-600 hover:underline dark:text-neutral-100 dark:hover:text-blue-400" x-text="row.jumlah"></a>
+                                    </template>
+                                    <template x-if="row.jumlah <= 0">
+                                        <span class="text-neutral-400 dark:text-neutral-500">0</span>
+                                    </template>
+                                </td>
                             </tr>
                         </template>
 
@@ -613,11 +735,36 @@
                             <td colspan="2" class="border border-sky-300 px-4 py-3 text-center font-bold uppercase dark:border-neutral-700">
                                 TOTAL
                             </td>
-                            <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700" x-text="currentData.satker_total.opsnal"></td>
-                            <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700" x-text="currentData.satker_total.sdm"></td>
-                            <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700" x-text="currentData.satker_total.logistik"></td>
-                            <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700" x-text="currentData.satker_total.garkeu"></td>
-                            <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700" x-text="currentData.satker_total.jumlah"></td>
+                            <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700">
+                                <template x-if="(currentData.satker_total.operasional || currentData.satker_total.opsnal) > 0">
+                                    <a :href="buildTraceUrl('Semua', 'Operasional')" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-700 hover:text-blue-900 hover:underline dark:text-blue-300" x-text="currentData.satker_total.operasional || currentData.satker_total.opsnal"></a>
+                                </template>
+                                <template x-if="!(currentData.satker_total.operasional || currentData.satker_total.opsnal)"><span>0</span></template>
+                            </td>
+                            <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700">
+                                <template x-if="(currentData.satker_total.sumber_daya_manusia || currentData.satker_total.sdm) > 0">
+                                    <a :href="buildTraceUrl('Semua', 'Sumber Daya Manusia')" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-700 hover:text-blue-900 hover:underline dark:text-blue-300" x-text="currentData.satker_total.sumber_daya_manusia || currentData.satker_total.sdm"></a>
+                                </template>
+                                <template x-if="!(currentData.satker_total.sumber_daya_manusia || currentData.satker_total.sdm)"><span>0</span></template>
+                            </td>
+                            <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700">
+                                <template x-if="currentData.satker_total.logistik > 0">
+                                    <a :href="buildTraceUrl('Semua', 'Logistik')" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-700 hover:text-blue-900 hover:underline dark:text-blue-300" x-text="currentData.satker_total.logistik"></a>
+                                </template>
+                                <template x-if="currentData.satker_total.logistik <= 0"><span>0</span></template>
+                            </td>
+                            <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700">
+                                <template x-if="(currentData.satker_total.manajemen_anggaran_dan_keuangan || currentData.satker_total.garkeu) > 0">
+                                    <a :href="buildTraceUrl('Semua', 'Manajemen Anggaran dan Keuangan')" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-700 hover:text-blue-900 hover:underline dark:text-blue-300" x-text="currentData.satker_total.manajemen_anggaran_dan_keuangan || currentData.satker_total.garkeu"></a>
+                                </template>
+                                <template x-if="!(currentData.satker_total.manajemen_anggaran_dan_keuangan || currentData.satker_total.garkeu)"><span>0</span></template>
+                            </td>
+                            <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700">
+                                <template x-if="currentData.satker_total.jumlah > 0">
+                                    <a :href="buildTraceUrl('Semua', 'Semua')" target="_blank" rel="noopener noreferrer" class="font-bold text-neutral-900 hover:text-blue-600 hover:underline dark:text-neutral-100 dark:hover:text-blue-400" x-text="currentData.satker_total.jumlah"></a>
+                                </template>
+                                <template x-if="currentData.satker_total.jumlah <= 0"><span>0</span></template>
+                            </td>
                         </tr>
                     </tbody>
                 </table>
@@ -685,17 +832,17 @@
                                 </th>
                             </tr>
                             <tr class="bg-neutral-50/80 text-center font-bold tracking-wider text-neutral-600 dark:bg-neutral-900/60 dark:text-neutral-300">
-                                <th class="border border-sky-300 px-4 py-2 align-middle dark:border-neutral-700 w-20">
-                                    OPSNAL
+                                <th class="border border-sky-300 px-3 py-2 align-middle dark:border-neutral-700 w-28">
+                                    OPERASIONAL
                                 </th>
-                                <th class="border border-sky-300 px-4 py-2 align-middle dark:border-neutral-700 w-20">
-                                    SDM
+                                <th class="border border-sky-300 px-3 py-2 align-middle dark:border-neutral-700 w-36">
+                                    SUMBER DAYA MANUSIA
                                 </th>
-                                <th class="border border-sky-300 px-4 py-2 align-middle dark:border-neutral-700 w-20">
+                                <th class="border border-sky-300 px-3 py-2 align-middle dark:border-neutral-700 w-28">
                                     LOGISTIK
                                 </th>
-                                <th class="border border-sky-300 px-4 py-2 align-middle dark:border-neutral-700 w-20">
-                                    GARKEU
+                                <th class="border border-sky-300 px-3 py-2 align-middle dark:border-neutral-700 w-44">
+                                    MANAJEMEN ANGGARAN DAN KEUANGAN
                                 </th>
                             </tr>
                         </thead>
@@ -705,11 +852,36 @@
                                     <tr class="hover:bg-neutral-50/50 dark:hover:bg-neutral-900/40">
                                         <td class="border border-sky-300 px-3 py-3 text-center font-medium dark:border-neutral-700" x-text="sub.no"></td>
                                         <td class="border border-sky-300 px-4 py-3 font-semibold uppercase text-neutral-900 dark:border-neutral-700 dark:text-neutral-100" x-text="sub.nama_sub"></td>
-                                        <td class="border border-sky-300 px-4 py-3 text-center font-medium dark:border-neutral-700" x-text="sub.opsnal"></td>
-                                        <td class="border border-sky-300 px-4 py-3 text-center font-medium dark:border-neutral-700" x-text="sub.sdm"></td>
-                                        <td class="border border-sky-300 px-4 py-3 text-center font-medium dark:border-neutral-700" x-text="sub.logistik"></td>
-                                        <td class="border border-sky-300 px-4 py-3 text-center font-medium dark:border-neutral-700" x-text="sub.garkeu"></td>
-                                        <td class="border border-sky-300 px-4 py-3 text-center font-bold text-neutral-900 dark:border-neutral-700 dark:text-neutral-100" x-text="sub.jumlah"></td>
+                                        <td class="border border-sky-300 px-4 py-3 text-center font-medium dark:border-neutral-700">
+                                            <template x-if="(sub.operasional || sub.opsnal) > 0">
+                                                <a :href="buildTraceUrl(selectedSatker.satker, 'Operasional', sub.nama_sub)" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-600 hover:text-blue-800 hover:underline dark:text-blue-400" x-text="sub.operasional || sub.opsnal"></a>
+                                            </template>
+                                            <template x-if="!(sub.operasional || sub.opsnal)"><span class="text-neutral-400">0</span></template>
+                                        </td>
+                                        <td class="border border-sky-300 px-4 py-3 text-center font-medium dark:border-neutral-700">
+                                            <template x-if="(sub.sumber_daya_manusia || sub.sdm) > 0">
+                                                <a :href="buildTraceUrl(selectedSatker.satker, 'Sumber Daya Manusia', sub.nama_sub)" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-600 hover:text-blue-800 hover:underline dark:text-blue-400" x-text="sub.sumber_daya_manusia || sub.sdm"></a>
+                                            </template>
+                                            <template x-if="!(sub.sumber_daya_manusia || sub.sdm)"><span class="text-neutral-400">0</span></template>
+                                        </td>
+                                        <td class="border border-sky-300 px-4 py-3 text-center font-medium dark:border-neutral-700">
+                                            <template x-if="sub.logistik > 0">
+                                                <a :href="buildTraceUrl(selectedSatker.satker, 'Logistik', sub.nama_sub)" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-600 hover:text-blue-800 hover:underline dark:text-blue-400" x-text="sub.logistik"></a>
+                                            </template>
+                                            <template x-if="sub.logistik <= 0"><span class="text-neutral-400">0</span></template>
+                                        </td>
+                                        <td class="border border-sky-300 px-4 py-3 text-center font-medium dark:border-neutral-700">
+                                            <template x-if="(sub.manajemen_anggaran_dan_keuangan || sub.garkeu) > 0">
+                                                <a :href="buildTraceUrl(selectedSatker.satker, 'Manajemen Anggaran dan Keuangan', sub.nama_sub)" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-600 hover:text-blue-800 hover:underline dark:text-blue-400" x-text="sub.manajemen_anggaran_dan_keuangan || sub.garkeu"></a>
+                                            </template>
+                                            <template x-if="!(sub.manajemen_anggaran_dan_keuangan || sub.garkeu)"><span class="text-neutral-400">0</span></template>
+                                        </td>
+                                        <td class="border border-sky-300 px-4 py-3 text-center font-bold text-neutral-900 dark:border-neutral-700 dark:text-neutral-100">
+                                            <template x-if="sub.jumlah > 0">
+                                                <a :href="buildTraceUrl(selectedSatker.satker, 'Semua', sub.nama_sub)" target="_blank" rel="noopener noreferrer" class="font-bold text-neutral-900 hover:text-blue-600 hover:underline dark:text-neutral-100 dark:hover:text-blue-400" x-text="sub.jumlah"></a>
+                                            </template>
+                                            <template x-if="sub.jumlah <= 0"><span class="text-neutral-400">0</span></template>
+                                        </td>
                                     </tr>
                                 </template>
                             </template>
@@ -728,11 +900,36 @@
                                     <td colspan="2" class="border border-sky-300 px-4 py-3 text-center font-bold uppercase dark:border-neutral-700">
                                         TOTAL
                                     </td>
-                                    <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700" x-text="selectedSatker.opsnal"></td>
-                                    <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700" x-text="selectedSatker.sdm"></td>
-                                    <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700" x-text="selectedSatker.logistik"></td>
-                                    <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700" x-text="selectedSatker.garkeu"></td>
-                                    <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700" x-text="selectedSatker.jumlah"></td>
+                                    <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700">
+                                        <template x-if="(selectedSatker.operasional || selectedSatker.opsnal) > 0">
+                                            <a :href="buildTraceUrl(selectedSatker.satker, 'Operasional')" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-700 hover:text-blue-900 hover:underline dark:text-blue-300" x-text="selectedSatker.operasional || selectedSatker.opsnal"></a>
+                                        </template>
+                                        <template x-if="!(selectedSatker.operasional || selectedSatker.opsnal)"><span>0</span></template>
+                                    </td>
+                                    <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700">
+                                        <template x-if="(selectedSatker.sumber_daya_manusia || selectedSatker.sdm) > 0">
+                                            <a :href="buildTraceUrl(selectedSatker.satker, 'Sumber Daya Manusia')" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-700 hover:text-blue-900 hover:underline dark:text-blue-300" x-text="selectedSatker.sumber_daya_manusia || selectedSatker.sdm"></a>
+                                        </template>
+                                        <template x-if="!(selectedSatker.sumber_daya_manusia || selectedSatker.sdm)"><span>0</span></template>
+                                    </td>
+                                    <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700">
+                                        <template x-if="selectedSatker.logistik > 0">
+                                            <a :href="buildTraceUrl(selectedSatker.satker, 'Logistik')" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-700 hover:text-blue-900 hover:underline dark:text-blue-300" x-text="selectedSatker.logistik"></a>
+                                        </template>
+                                        <template x-if="selectedSatker.logistik <= 0"><span>0</span></template>
+                                    </td>
+                                    <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700">
+                                        <template x-if="(selectedSatker.manajemen_anggaran_dan_keuangan || selectedSatker.garkeu) > 0">
+                                            <a :href="buildTraceUrl(selectedSatker.satker, 'Manajemen Anggaran dan Keuangan')" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-700 hover:text-blue-900 hover:underline dark:text-blue-300" x-text="selectedSatker.manajemen_anggaran_dan_keuangan || selectedSatker.garkeu"></a>
+                                        </template>
+                                        <template x-if="!(selectedSatker.manajemen_anggaran_dan_keuangan || selectedSatker.garkeu)"><span>0</span></template>
+                                    </td>
+                                    <td class="border border-sky-300 px-4 py-3 text-center font-bold dark:border-neutral-700">
+                                        <template x-if="selectedSatker.jumlah > 0">
+                                            <a :href="buildTraceUrl(selectedSatker.satker, 'Semua')" target="_blank" rel="noopener noreferrer" class="font-bold text-neutral-900 hover:text-blue-600 hover:underline dark:text-neutral-100 dark:hover:text-blue-400" x-text="selectedSatker.jumlah"></a>
+                                        </template>
+                                        <template x-if="selectedSatker.jumlah <= 0"><span>0</span></template>
+                                    </td>
                                 </tr>
                             </template>
                         </tbody>

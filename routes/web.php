@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Anev\AnevTabulasiController;
+use App\Http\Controllers\Anev\AnevTraceController;
 use App\Http\Controllers\Audit\KkaController;
 use App\Http\Controllers\Audit\KkaTabulasiController;
 use App\Http\Controllers\Audit\PkaController;
@@ -159,9 +160,23 @@ Route::middleware('auth')->group(function () {
         ->where('tab', 'tabulasi|konsultasi|positif')
         ->name('audit.tindak-lanjut.show');
 
+    Route::get('/trace_anev_data_temuan_{lingkup}/cetak', [AnevTraceController::class, 'print'])
+        ->where('lingkup', 'dinas|kecamatan')
+        ->name('anev.trace.print');
+
+    Route::get('/trace_anev_data_temuan_{lingkup}', [AnevTraceController::class, 'trace'])
+        ->where('lingkup', 'dinas|kecamatan')
+        ->name('anev.trace');
+
     Route::prefix('anev')->name('anev.')->group(function () {
         Route::get('/dinas', [AnevTabulasiController::class, 'dinas'])->name('dinas');
         Route::get('/kecamatan', [AnevTabulasiController::class, 'kecamatan'])->name('kecamatan');
+        Route::get('/trace/{lingkup}/cetak', [AnevTraceController::class, 'print'])
+            ->where('lingkup', 'dinas|kecamatan')
+            ->name('trace.print.alias');
+        Route::get('/trace/{lingkup}', [AnevTraceController::class, 'trace'])
+            ->where('lingkup', 'dinas|kecamatan')
+            ->name('trace.alias');
     });
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

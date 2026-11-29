@@ -8,9 +8,10 @@ use App\Models\Pka;
 use App\Models\Sprin;
 use App\Models\StrukturPerangkatDaerah;
 use App\Models\TemplateKka;
+use App\Models\Tim;
 use App\Models\User;
-use Carbon\Carbon;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class AnevDummyTemuanSeeder extends Seeder
@@ -20,22 +21,30 @@ class AnevDummyTemuanSeeder extends Seeder
      */
     public function run(): void
     {
-        $user = User::query()->where('role', 'Super Admin')->first() ?? User::query()->first();
-        $userId = $user ? $user->id : 1;
+        // 1. Ambil data tim lengkap beserta ketua tim, dalnis, daltu, dan anggota auditor
+        /** @var Collection<int, Tim> $tims */
+        $tims = Tim::with(['ketuaTim', 'dalnis', 'daltu', 'auditors'])->get()->keyBy('id');
 
         // Bersihkan data temuan dan KKA dummy anev sebelumnya agar idempoten
         DB::table('kka_tabulasis')->where('jenis_tabulasi', 'Temuan')->delete();
-        $oldKkaIds = DB::table('kkas')->where('nomor_kka', 'like', 'KKA/ANEV/%')->pluck('id');
+        $oldKkaIds = DB::table('kkas')->where(function ($q) {
+            $q->where('nomor_kka', 'like', 'KKA/ANEV/%')
+                ->orWhere('nomor_kka', 'like', 'KKA/Example%')
+                ->orWhere('nomor_kka', 'like', 'KKA/DINAS%')
+                ->orWhere('nomor_kka', 'like', 'KKA/EXAMPLE%');
+        })->pluck('id');
+
         if ($oldKkaIds->isNotEmpty()) {
             DB::table('kka_tabulasis')->whereIn('kka_id', $oldKkaIds)->delete();
             DB::table('kkas')->whereIn('id', $oldKkaIds)->delete();
         }
+
         $oldPkaIds = DB::table('pkas')->where('nomor_pka', 'like', 'PKA/ANEV/%')->pluck('id');
         if ($oldPkaIds->isNotEmpty()) {
             DB::table('pkas')->whereIn('id', $oldPkaIds)->delete();
         }
 
-        // 1. Definisi Satker Dinas & Kecamatan untuk Tahap 1
+        // 2. Definisi Satker Dinas & Kecamatan untuk Tahap 1
         $dinasList = [
             ['id' => 51, 'tim_id' => 2, 'alias' => 'DINKES'],
             ['id' => 37, 'tim_id' => 3, 'alias' => 'DISDIKBUD'],
@@ -53,10 +62,33 @@ class AnevDummyTemuanSeeder extends Seeder
             ['id' => 374, 'tim_id' => 14, 'alias' => 'KEC-KL'],
         ];
 
-        // 2. Setup Sprins Tahap 1
+        // 3. Setup Sprins Tahap 1 (Periode 2026-03-03 s.d 2026-11-28)
         $sprinMap = [];
 
         foreach ($dinasList as $item) {
+            $tim = $tims->get($item['tim_id']);
+            $katimId = $tim?->ketua_tim_id ?? 48;
+            $dalnisId = $tim?->dalnis_id ?? 40;
+            $daltuId = $tim?->daltu_id ?? 33;
+
+            $sprinPayload = [
+                'user_id' => $katimId,
+                'no_sprin' => "SPRIN-ANEV/DINAS/{$item['alias']}/I/2026",
+                'no_surat_pemberitahuan' => "SP-ANEV/DINAS/{$item['alias']}/I/2026",
+                'tgl_mulai' => '2026-03-03',
+                'tgl_akhir' => '2026-11-28',
+                'tim_id' => $item['tim_id'],
+                'katim' => $katimId,
+                'dalnis' => $dalnisId,
+                'daltu' => $daltuId,
+                'tahap' => '1',
+                'struktur_perangkat_daerah_id' => $item['id'],
+                'sprin_tipe' => 'Dinas',
+                'keterangan' => 'Pengawasan dan Evaluasi Tabulasi Anev Tahap I Tahun 2026',
+                'approved_by_daltu_date' => '2026-03-02 10:00:00',
+                'created_by' => $daltuId,
+            ];
+
             $sprin = Sprin::query()
                 ->where('sprin_tipe', 'Dinas')
                 ->where('tahap', '1')
@@ -64,28 +96,38 @@ class AnevDummyTemuanSeeder extends Seeder
                 ->first();
 
             if (! $sprin) {
-                $sprin = Sprin::query()->create([
-                    'user_id' => $userId,
-                    'no_sprin' => "SPRIN-ANEV/DINAS/{$item['alias']}/I/2026",
-                    'no_surat_pemberitahuan' => "SP-ANEV/DINAS/{$item['alias']}/I/2026",
-                    'tgl_mulai' => '2026-01-10',
-                    'tgl_akhir' => '2026-01-29',
-                    'tim_id' => $item['tim_id'],
-                    'katim' => 48,
-                    'dalnis' => 40,
-                    'daltu' => 33,
-                    'tahap' => '1',
-                    'struktur_perangkat_daerah_id' => $item['id'],
-                    'sprin_tipe' => 'Dinas',
-                    'keterangan' => 'Pengawasan dan Evaluasi Tabulasi Anev Tahap I Tahun 2026',
-                    'approved_by_daltu_date' => '2026-01-08 10:00:00',
-                    'created_by' => $userId,
-                ]);
+                $sprin = Sprin::query()->create($sprinPayload);
+            } else {
+                $sprin->update($sprinPayload);
             }
+
             $sprinMap["Dinas_{$item['id']}"] = $sprin;
         }
 
         foreach ($kecamatanList as $item) {
+            $tim = $tims->get($item['tim_id']);
+            $katimId = $tim?->ketua_tim_id ?? 100;
+            $dalnisId = $tim?->dalnis_id ?? 94;
+            $daltuId = $tim?->daltu_id ?? 88;
+
+            $sprinPayload = [
+                'user_id' => $katimId,
+                'no_sprin' => "SPRIN-ANEV/KEC/{$item['alias']}/I/2026",
+                'no_surat_pemberitahuan' => "SP-ANEV/KEC/{$item['alias']}/I/2026",
+                'tgl_mulai' => '2026-03-03',
+                'tgl_akhir' => '2026-11-28',
+                'tim_id' => $item['tim_id'],
+                'katim' => $katimId,
+                'dalnis' => $dalnisId,
+                'daltu' => $daltuId,
+                'tahap' => '1',
+                'struktur_perangkat_daerah_id' => $item['id'],
+                'sprin_tipe' => 'Kecamatan',
+                'keterangan' => 'Pengawasan dan Evaluasi Tabulasi Anev Tahap I Tahun 2026',
+                'approved_by_daltu_date' => '2026-03-02 10:00:00',
+                'created_by' => $daltuId,
+            ];
+
             $sprin = Sprin::query()
                 ->where('sprin_tipe', 'Kecamatan')
                 ->where('tahap', '1')
@@ -93,28 +135,15 @@ class AnevDummyTemuanSeeder extends Seeder
                 ->first();
 
             if (! $sprin) {
-                $sprin = Sprin::query()->create([
-                    'user_id' => $userId,
-                    'no_sprin' => "SPRIN-ANEV/KEC/{$item['alias']}/I/2026",
-                    'no_surat_pemberitahuan' => "SP-ANEV/KEC/{$item['alias']}/I/2026",
-                    'tgl_mulai' => '2026-01-10',
-                    'tgl_akhir' => '2026-01-29',
-                    'tim_id' => $item['tim_id'],
-                    'katim' => 48,
-                    'dalnis' => 40,
-                    'daltu' => 33,
-                    'tahap' => '1',
-                    'struktur_perangkat_daerah_id' => $item['id'],
-                    'sprin_tipe' => 'Kecamatan',
-                    'keterangan' => 'Pengawasan dan Evaluasi Tabulasi Anev Tahap I Tahun 2026',
-                    'approved_by_daltu_date' => '2026-01-08 10:00:00',
-                    'created_by' => $userId,
-                ]);
+                $sprin = Sprin::query()->create($sprinPayload);
+            } else {
+                $sprin->update($sprinPayload);
             }
+
             $sprinMap["Kecamatan_{$item['id']}"] = $sprin;
         }
 
-        // 3. Setup PKAs per Bidang untuk masing-masing Sprin
+        // 4. Setup PKAs per Bidang untuk masing-masing Sprin
         $bidangList = [
             'Operasional' => ['jenis_audit' => 'Audit Kinerja'],
             'Sumber Daya Manusia' => ['jenis_audit' => 'Audit Kinerja'],
@@ -127,6 +156,9 @@ class AnevDummyTemuanSeeder extends Seeder
         foreach ($sprinMap as $sprinKey => $sprin) {
             $satker = StrukturPerangkatDaerah::find($sprin->struktur_perangkat_daerah_id);
             $satkerName = $satker ? $satker->nama_unit : 'Satker';
+            $tim = $tims->get($sprin->tim_id);
+            $katimId = $tim?->ketua_tim_id ?? $sprin->katim;
+            $dalnisId = $tim?->dalnis_id ?? $sprin->dalnis;
 
             foreach ($bidangList as $bidangName => $meta) {
                 $pka = Pka::query()
@@ -134,77 +166,78 @@ class AnevDummyTemuanSeeder extends Seeder
                     ->where('bidang', $bidangName)
                     ->first();
 
+                $pkaPayload = [
+                    'sprin_id' => $sprin->id,
+                    'nomor_pka' => "PKA/ANEV/{$sprin->id}/{$pkaCounter}/2026",
+                    'tanggal' => '2026-03-05',
+                    'anggaran' => 150000000,
+                    'bidang' => $bidangName,
+                    'jenis_audit' => $meta['jenis_audit'],
+                    'sasaran_auditi' => "Evaluasi Bidang {$bidangName} pada {$satkerName}",
+                    'status' => 'Final',
+                    'approved_by_dalnis_date' => '2026-03-06 09:00:00',
+                    'approved_by_daltu_date' => '2026-03-07 11:00:00',
+                    'dibuat_oleh_id' => $katimId,
+                    'direviu_oleh_id' => $dalnisId,
+                    'created_by' => $katimId,
+                ];
+
                 if (! $pka) {
                     $pkaCounter++;
-                    $pka = Pka::query()->create([
-                        'sprin_id' => $sprin->id,
-                        'nomor_pka' => "PKA/ANEV/{$sprin->id}/{$pkaCounter}/2026",
-                        'tanggal' => '2026-01-12',
-                        'anggaran' => 150000000,
-                        'bidang' => $bidangName,
-                        'jenis_audit' => $meta['jenis_audit'],
-                        'sasaran_auditi' => "Evaluasi Bidang {$bidangName} pada {$satkerName}",
-                        'status' => 'Final',
-                        'approved_by_dalnis_date' => '2026-01-13 09:00:00',
-                        'approved_by_daltu_date' => '2026-01-14 11:00:00',
-                        'dibuat_oleh_id' => $userId,
-                        'direviu_oleh_id' => $userId,
-                        'created_by' => $userId,
-                    ]);
+                    $pka = Pka::query()->create($pkaPayload);
+                } else {
+                    $pka->update($pkaPayload);
                 }
+
                 $pkaMap["{$sprinKey}_{$bidangName}"] = $pka;
             }
         }
 
-        // 4. Data Dummy Temuan & Uraian
+        // 5. Data Dummy Temuan & Uraian
         $uraianByBidang = [
             'Operasional' => [
                 'temuan' => [
-                    '<p>(01.01) - Ketidaksesuaian pelaksanaan kegiatan dengan SOP dan petunjuk teknis operasional</p>',
-                    '<p>(01.02) - Target output kegiatan pelayanan publik tidak tercapai sesuai target indikator DPA</p>',
-                    '<p>(01.03) - Keterlambatan penyelesaian pekerjaan fisik dan operasional lapangan melampaui masa kontrak</p>',
-                    '<p>(01.04) - Dokumen laporan pertanggungjawaban kegiatan belum diverifikasi secara berjenjang oleh atasan langsung</p>',
+                    '<p>Pelaksanaan Standard Operating Procedure (SOP) pelayanan operasional belum sepenuhnya terdokumentasi dan terdistribusi ke seluruh unit pelaksana.</p>',
+                    '<p>Terdapat keterlambatan penyusunan laporan akuntabilitas kinerja instansi pemerintah (LAKIP) triwulan berjalan.</p>',
+                    '<p>Target capaian indikator kinerja utama (IKU) pada bidang pelayanan operasional belum tercapai secara optimal sesuai target renstra.</p>',
                 ],
-                'sebab' => '<p>Kurangnya monitoring dan pengendalian rutin oleh penanggung jawab teknis kegiatan.</p>',
-                'akibat' => '<p>Risiko keterlambatan pencapaian target kinerja program serta ketidaktertiban administrasi pelaporan.</p>',
-                'rekomendasi' => '<p>Menginstruksikan pejabat terkait untuk meningkatkan intensitas pengawasan dan memedomani SOP.</p>',
+                'sebab' => '<p>Kurangnya monitoring berkala dari pejabat penanggung jawab teknis terhadap kepatuhan SOP.</p>',
+                'akibat' => '<p>Berpotensi menurunkan mutu pelayanan publik dan akuntabilitas kinerja unit kerja.</p>',
+                'rekomendasi' => '<p>Agar Kepala Unit Kerja melakukan sosialisasi berkala atas SOP serta memperketat monitoring berkala.</p>',
             ],
             'Sumber Daya Manusia' => [
                 'temuan' => [
-                    '<p>(02.01) - Penempatan personil belum sesuai dengan analisa jabatan dan analisis beban kerja (ABK)</p>',
-                    '<p>(02.02) - Pembagian tugas dan fungsi teknis belum didukung surat keputusan/surat perintah tugas resmi</p>',
-                    '<p>(02.03) - Belum optimalnya pelaksanaan evaluasi kinerja berkala pegawai dan penilaian SKP</p>',
-                    '<p>(02.04) - Kelemahan pencatatan kehadiran serta penegakan disiplin jam kerja aparatur</p>',
+                    '<p>Penempatan pegawai belum sepenuhnya berpedoman pada peta jabatan dan analisis beban kerja (ABK) yang telah ditetapkan.</p>',
+                    '<p>Pengelolaan file administrasi kepegawaian dan izin dinas luar belum tertib secara digital.</p>',
+                    '<p>Rencana pengembangan kompetensi aparatur belum mengacu pada hasil analisis kesenjangan kompetensi pegawai.</p>',
                 ],
-                'sebab' => '<p>Belum tertibnya pemutakhiran data kepegawaian dan pemetaan kompetensi aparatur.</p>',
-                'akibat' => '<p>Beban kerja pegawai tidak merata dan efektivitas pelaksanaan tugas pokok fungsi terhambat.</p>',
-                'rekomendasi' => '<p>Menyusun peta jabatan dan mendistribusikan personil sesuai keahlian serta menegakkan disiplin pegawai.</p>',
+                'sebab' => '<p>Subbagian Kepegawaian belum secara rutin memutakhirkan data analisis jabatan dan beban kerja.</p>',
+                'akibat' => '<p>Terjadinya beban kerja tidak merata antar staf dan ketidaksesuaian kompetensi pegawai.</p>',
+                'rekomendasi' => '<p>Agar Pejabat Pembina Kepegawaian melakukan evaluasi formasi jabatan dan menyusun program pelatihan kompetensi.</p>',
             ],
             'Logistik' => [
                 'temuan' => [
-                    '<p>(03.01) - Penatausahaan Barang Milik Daerah (BMD) belum tertib pada Kartu Inventaris Barang (KIB)</p>',
-                    '<p>(03.02) - Peralatan kantor dan kendaraan dinas operasional belum dilakukan inventarisasi serta cek fisik berkala</p>',
-                    '<p>(03.03) - Penyimpanan dan pengamanan logistik kantor belum memenuhi standar keamanan gudang penyimpanan</p>',
-                    '<p>(03.04) - Keterlambatan rekonsiliasi data aset tetap dengan pengurus barang dan bidang aset</p>',
+                    '<p>Kartu Inventaris Barang (KIB) dan Buku Inventaris Belanja Modal belum dilakukan rekonsiliasi berkala dengan neraca SIMDA BMD.</p>',
+                    '<p>Pemanfaatan aset kendaraan dinas operasional belum dilengkapi dokumen berita acara pinjam pakai dan pengawasan berkala.</p>',
+                    '<p>Penyimpanan persediaan barang habis pakai pada gudang logistik belum dilengkapi kartu persediaan yang valid.</p>',
                 ],
-                'sebab' => '<p>Pengurus barang belum melakukan pemutakhiran berkala atas mutasi barang masuk dan keluar.</p>',
-                'akibat' => '<p>Potensi kehilangan, kerusakan barang tidak terdeteksi, serta ketidakakuratan nilai aset pada neraca.</p>',
-                'rekomendasi' => '<p>Melakukan sensus barang berkala, memasang kodefikasi aset, dan mempercepat rekonsiliasi data aset.</p>',
+                'sebab' => '<p>Pengurus barang belum tertib melakukan pencatatan kartu inventaris barang sesuai Permendagri 47/2021.</p>',
+                'akibat' => '<p>Berisiko terjadinya selisih saldo barang inventaris dan kesulitan pengamanan fisik aset milik daerah.</p>',
+                'rekomendasi' => '<p>Agar Pengurus Barang melakukan sensus barang secara berkala dan memperbarui KIB A sampai F tepat waktu.</p>',
             ],
             'Manajemen Anggaran dan Keuangan' => [
                 'temuan' => [
-                    '<p>(04.01) - Kelemahan verifikasi bukti kelengkapan Surat Pertanggungjawaban (SPJ) belanja operasional</p>',
-                    '<p>(04.02) - Keterlambatan penyetoran sisa Uang Persediaan (UP) ke Kas Daerah pada akhir tahun anggaran</p>',
-                    '<p>(04.03) - Kelebihan pembayaran atas belanja perjalanan dinas dan belanja modal barang/jasa</p>',
-                    '<p>(04.04) - Pajak pusat dan daerah atas belanja barang/jasa belum disetorkan tepat waktu</p>',
+                    '<p>Pengesahan Surat Pertanggungjawaban (SPJ) belanja perjalanan dinas dan belanja modal melampaui batas waktu yang ditentukan.</p>',
+                    '<p>Terdapat kekurangan kelengkapan dokumen pendukung bukti transaksi pengeluaran kas persediaan (UP/GU).</p>',
+                    '<p>Keterlambatan penyetoran penerimaan retribusi daerah ke Rekening Kas Umum Daerah (RKUD) melebihi 1x24 jam.</p>',
                 ],
-                'sebab' => '<p>Pejabat penatausahaan keuangan kurang teliti dalam menguji kelengkapan dokumen pertanggungjawaban.</p>',
-                'akibat' => '<p>Potensi kelebihan pembayaran dan keterlambatan penerimaan kas daerah/negara.</p>',
-                'rekomendasi' => '<p>Menyetorkan kembali kelebihan belanja ke Kas Daerah dan meningkatkan ketelitian verifikasi SPJ.</p>',
+                'sebab' => '<p>Bendahara Pengeluaran dan Pembantu belum cermat memverifikasi kelengkapan SPJ sebelum pencairan.</p>',
+                'akibat' => '<p>Risiko ketidaktertiban administrasi keuangan daerah dan keterlambatan pelaporan realisasi APBD.</p>',
+                'rekomendasi' => '<p>Agar Bendahara Pengeluaran melakukan verifikasi ketat terhadap dokumen bukti pengeluaran sesuai regulasi.</p>',
             ],
         ];
 
-        // 5. Rencana Distribusi Dinas: Tepat 30 Temuan
+        // 6. Rencana Distribusi Dinas: Tepat 30 Temuan
         // Bidang: Operasional (8), SDM (7), Logistik (8), Manajemen Anggaran dan Keuangan (7)
         // Satker: DINKES (6), DISDIKBUD (7), DBMBK (6), DISHUB (5), BPKAD (6)
         $dinasPlan = [
@@ -249,7 +282,7 @@ class AnevDummyTemuanSeeder extends Seeder
             ['satker_id' => 257, 'bidang' => 'Manajemen Anggaran dan Keuangan', 'status' => 'Belum Ditinjut'],
         ];
 
-        // 6. Rencana Distribusi Kecamatan: Tepat 58 Temuan
+        // 7. Rencana Distribusi Kecamatan: Tepat 58 Temuan
         // Bidang: Operasional (15), SDM (14), Logistik (15), Manajemen Anggaran dan Keuangan (14)
         // Satker: KEC-GS (10), KEC-TB (11), KEC-SA (10), KEC-BRN (9), KEC-BK (9), KEC-KL (9)
         $kecamatanPlan = [
@@ -324,17 +357,23 @@ class AnevDummyTemuanSeeder extends Seeder
             ['satker_id' => 374, 'bidang' => 'Manajemen Anggaran dan Keuangan', 'status' => 'Selesai'],
         ];
 
-        // 7. Eksekusi Pembuatan Data Temuan Dinas
-        $this->seedGroup('Dinas', $dinasPlan, $sprinMap, $pkaMap, $uraianByBidang, $userId);
+        // 8. Eksekusi Pembuatan Data Temuan Dinas
+        $this->seedGroup('Dinas', $dinasPlan, $sprinMap, $pkaMap, $uraianByBidang, $tims);
 
-        // 8. Eksekusi Pembuatan Data Temuan Kecamatan
-        $this->seedGroup('Kecamatan', $kecamatanPlan, $sprinMap, $pkaMap, $uraianByBidang, $userId);
+        // 9. Eksekusi Pembuatan Data Temuan Kecamatan
+        $this->seedGroup('Kecamatan', $kecamatanPlan, $sprinMap, $pkaMap, $uraianByBidang, $tims);
 
-        $this->command?->info('Berhasil membuat 30 temuan Dinas dan 58 temuan Kecamatan secara merata!');
+        $this->command?->info('Berhasil membuat 30 temuan Dinas dan 58 temuan Kecamatan berdasarkan tim dan auditor riil!');
     }
 
     /**
-     * Helper untuk membuat KKA dan KkaTabulasi sesuai rencana.
+     * Helper untuk membuat KKA dan KkaTabulasi sesuai rencana berdasarkan tim dan auditor riil.
+     *
+     * @param  array<int, array{satker_id: int, bidang: string, status: string}>  $plan
+     * @param  array<string, Sprin>  $sprinMap
+     * @param  array<string, Pka>  $pkaMap
+     * @param  array<string, mixed>  $uraianByBidang
+     * @param  Collection<int, Tim>  $tims
      */
     protected function seedGroup(
         string $lingkup,
@@ -342,12 +381,40 @@ class AnevDummyTemuanSeeder extends Seeder
         array $sprinMap,
         array $pkaMap,
         array $uraianByBidang,
-        int $userId
+        Collection $tims
     ): void {
         $satkerSubUnits = [];
         $kkaCounter = 1;
 
         $templateKkaId = TemplateKka::query()->value('id');
+
+        // Kumpulan tanggal realistis dalam rentang periode audit 2026-03-03 s.d 2026-11-28
+        $datesPool = [
+            '2026-03-15',
+            '2026-04-10',
+            '2026-05-07',
+            '2026-05-22',
+            '2026-06-18',
+            '2026-07-14',
+            '2026-08-20',
+            '2026-09-15',
+            '2026-10-10',
+            '2026-11-05',
+        ];
+
+        // Nilai temuan realistis bervariasi
+        $nilaiPool = [
+            12500000,
+            24500000,
+            18750000,
+            35000000,
+            9800000,
+            42000000,
+            15600000,
+            28900000,
+            50000000,
+            14574000,
+        ];
 
         foreach ($plan as $idx => $item) {
             $satkerId = $item['satker_id'];
@@ -366,22 +433,35 @@ class AnevDummyTemuanSeeder extends Seeder
             $targetSubId = ! empty($subs) ? $subs[$idx % count($subs)] : $satkerId;
 
             $sprinKey = "{$lingkup}_{$satkerId}";
+            $sprin = $sprinMap[$sprinKey] ?? null;
             $pkaKey = "{$sprinKey}_{$bidang}";
             $pka = $pkaMap[$pkaKey] ?? null;
 
-            if (! $pka) {
+            if (! $pka || ! $sprin) {
                 continue;
             }
 
+            // Dapatkan auditor dan ketua tim riil dari Tim
+            /** @var Tim|null $tim */
+            $tim = $tims->get($sprin->tim_id);
+            $auditors = $tim ? $tim->auditors : collect();
+            if ($auditors->isEmpty()) {
+                $auditors = User::query()->where('role', 'Auditor')->get();
+            }
+
+            /** @var User $assignedAuditor */
+            $assignedAuditor = $auditors[$idx % count($auditors)];
+            $katimId = $tim?->ketua_tim_id ?? $assignedAuditor->id;
+
             // Buat KKA untuk temuan ini
             $kkaNo = sprintf('KKA/ANEV/%s/%03d/2026', strtoupper(substr($lingkup, 0, 3)), $kkaCounter++);
-            $kkaDate = Carbon::parse('2026-01-15')->addDays($idx % 10)->format('Y-m-d');
+            $kkaDate = $datesPool[$idx % count($datesPool)];
 
             $kka = Kka::query()->create([
                 'nomor_kka' => $kkaNo,
                 'pka_id' => $pka->id,
-                'dibuat_oleh_id' => $userId,
-                'direviu_oleh_id' => $userId,
+                'dibuat_oleh_id' => $assignedAuditor->id,
+                'direviu_oleh_id' => $katimId,
                 'tanggal_dibuat' => $kkaDate,
                 'tanggal_direviu' => $kkaDate,
                 'tanggal_kka' => $kkaDate,
@@ -397,7 +477,7 @@ class AnevDummyTemuanSeeder extends Seeder
                 'approved_by_katim_date' => $kkaDate.' 10:00:00',
                 'approved_by_dalnis_date' => $kkaDate.' 13:00:00',
                 'approved_by_daltu_date' => $kkaDate.' 15:00:00',
-                'created_by' => $userId,
+                'created_by' => $assignedAuditor->id,
             ]);
 
             // Siapkan uraian temuan
@@ -411,6 +491,7 @@ class AnevDummyTemuanSeeder extends Seeder
             $uraianTemuan = $meta['temuan'][$idx % count($meta['temuan'])];
             $tindakLanjut = null;
             $statusTinjut = $status;
+            $nilaiTemuan = $nilaiPool[$idx % count($nilaiPool)];
 
             if ($status === 'Selesai') {
                 $tindakLanjut = '<p>Telah ditindaklanjuti secara tuntas sesuai dengan rekomendasi auditor.</p>';
@@ -426,7 +507,7 @@ class AnevDummyTemuanSeeder extends Seeder
                 'tipe_temuan' => 'Baru',
                 'kode_temuan_id' => 1,
                 'sub_kode_temuan_id' => 1,
-                'nilai_temuan' => null,
+                'nilai_temuan' => $nilaiTemuan,
                 'uraian_temuan' => $uraianTemuan,
                 'kriteria_id' => 1,
                 'uraian_kriteria' => '<p>Peraturan Pemerintah Nomor 12 Tahun 2019 tentang Pengelolaan Keuangan Daerah</p>',
@@ -439,16 +520,16 @@ class AnevDummyTemuanSeeder extends Seeder
                 'kode_rekomendasi_id' => 1,
                 'sub_kode_rekomendasi_id' => 1,
                 'uraian_rekomendasi' => $meta['rekomendasi'],
-                'auditor_id' => $userId,
+                'auditor_id' => $assignedAuditor->id,
                 'status' => 'Final',
                 'status_tinjut' => $statusTinjut,
                 'kode_tinjut_id' => 1,
                 'sub_kode_tinjut_id' => 1,
                 'tindak_lanjut' => $tindakLanjut,
-                'nilai_pengembalian' => null,
+                'nilai_pengembalian' => $status === 'Selesai' ? $nilaiTemuan : null,
                 'kesimpulan_tinjut' => $status === 'Selesai' ? '<p>Selesai sesuai rekomendasi</p>' : ($status === 'Koreksi' ? '<p>Perlu koreksi bukti</p>' : null),
                 'alasan_tinjut' => null,
-                'created_by' => $userId,
+                'created_by' => $assignedAuditor->id,
             ]);
         }
     }
