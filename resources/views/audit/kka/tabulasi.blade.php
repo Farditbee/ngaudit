@@ -50,11 +50,11 @@
                             : 'border-transparent text-neutral-500 hover:border-neutral-300 hover:text-neutral-800 dark:text-neutral-400 dark:hover:border-neutral-700 dark:hover:text-neutral-200' }}"
                     >
                         <span>{{ $tabInfo['label'] }}</span>
-                        @if ($tabInfo['jenis'] === 'Temuan')
+                        @if (($tabCounts[$tabInfo['jenis']] ?? 0) > 0)
                             <span class="inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[10px] font-bold {{ $isActiveTab
                                 ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900'
                                 : 'bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300' }}">
-                                {{ $tabCounts['Temuan'] ?? 0 }}
+                                {{ $tabCounts[$tabInfo['jenis']] }}
                             </span>
                         @endif
                     </a>

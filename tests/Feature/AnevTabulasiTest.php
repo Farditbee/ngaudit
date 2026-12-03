@@ -23,6 +23,8 @@ class AnevTabulasiTest extends TestCase
         $this->get(route('anev.kecamatan'))->assertRedirect(route('login'));
         $this->get(route('anev.dinas.tipe-temuan'))->assertRedirect(route('login'));
         $this->get(route('anev.kecamatan.tipe-temuan'))->assertRedirect(route('login'));
+        $this->get(route('anev.dinas.penyelesaian-tabulasi'))->assertRedirect(route('login'));
+        $this->get(route('anev.kecamatan.penyelesaian-tabulasi'))->assertRedirect(route('login'));
     }
 
     public function test_authenticated_user_can_view_anev_dinas_and_kecamatan(): void
@@ -63,6 +65,20 @@ class AnevTabulasiTest extends TestCase
             ->assertSee('BARU')
             ->assertSee('BERULANG')
             ->assertSee('MENONJOL');
+
+        $this->actingAs($user)->get(route('anev.dinas.penyelesaian-tabulasi'))
+            ->assertOk()
+            ->assertSee('REKAPITULASI PENYELESAIAN TABULASI')
+            ->assertSee('DINAS')
+            ->assertSee('Dinas')
+            ->assertSee('row.satker', false);
+
+        $this->actingAs($user)->get(route('anev.kecamatan.penyelesaian-tabulasi'))
+            ->assertOk()
+            ->assertSee('REKAPITULASI PENYELESAIAN TABULASI')
+            ->assertSee('KECAMATAN')
+            ->assertSee('Kecamatan')
+            ->assertSee('row.satker', false);
     }
 
     public function test_anev_tabulasi_calculates_counts_accurately_per_lingkup_and_tahap(): void
@@ -74,6 +90,15 @@ class AnevTabulasiTest extends TestCase
             'nama_unit' => 'Dinas Perhubungan',
             'jenis_unit' => 'Dinas',
             'level' => 1,
+            'provinsi' => 'Jawa Barat',
+            'kabupaten_kota' => 'Kabupaten Majalengka',
+        ]);
+
+        $subSpd = StrukturPerangkatDaerah::query()->create([
+            'parent_id' => $dinasSpd->id,
+            'nama_unit' => 'Bidang Lalu Lintas',
+            'jenis_unit' => 'Bidang',
+            'level' => 2,
             'provinsi' => 'Jawa Barat',
             'kabupaten_kota' => 'Kabupaten Majalengka',
         ]);
@@ -119,7 +144,7 @@ class AnevTabulasiTest extends TestCase
         $kkaOperasional = Kka::query()->create([
             'nomor_kka' => 'KKA/DINAS/2026/01',
             'pka_id' => $pkaOperasional->id,
-            'struktur_perangkat_daerah_id' => $dinasSpd->id,
+            'struktur_perangkat_daerah_id' => $subSpd->id,
             'auditee_level' => 'Wilayah',
             'dibuat_oleh_id' => $user->id,
             'direviu_oleh_id' => $user->id,
@@ -175,8 +200,37 @@ class AnevTabulasiTest extends TestCase
             'status' => 'Final',
         ]);
 
+        KkaTabulasi::query()->create([
+            'kka_id' => $kkaOperasional->id,
+            'jenis_tabulasi' => 'Konsultasi',
+            'nomor' => '4',
+            'kondisi' => 'Kondisi Konsultasi',
+            'kriteria' => 'Kriteria Konsultasi',
+            'sebab' => 'Sebab Konsultasi',
+            'akibat' => 'Akibat Konsultasi',
+            'rekomendasi' => 'Rekomendasi Konsultasi',
+            'status_tinjut' => 'Belum Ditinjut',
+            'tindak_lanjut' => null,
+            'status' => 'Final',
+        ]);
+
+        KkaTabulasi::query()->create([
+            'kka_id' => $kkaOperasional->id,
+            'jenis_tabulasi' => 'Positif',
+            'nomor' => '5',
+            'kondisi' => 'Kondisi Positif',
+            'kriteria' => 'Kriteria Positif',
+            'sebab' => 'Sebab Positif',
+            'akibat' => 'Akibat Positif',
+            'rekomendasi' => 'Rekomendasi Positif',
+            'status_tinjut' => 'Selesai',
+            'tindak_lanjut' => '<p>Selesai</p>',
+            'status' => 'Final',
+        ]);
+
         KkaTabulasi::query()
             ->where('kka_id', $kkaOperasional->id)
+            ->where('jenis_tabulasi', 'Temuan')
             ->orderBy('id')
             ->get()
             ->values()
@@ -245,6 +299,41 @@ class AnevTabulasiTest extends TestCase
         $this->assertEquals(1, collect($typeTahap1['rows'])->firstWhere('tipe_temuan', 'Baru')['total']);
         $this->assertEquals(1, collect($typeTahap1['rows'])->firstWhere('tipe_temuan', 'Berulang')['total']);
         $this->assertEquals(1, collect($typeTahap1['rows'])->firstWhere('tipe_temuan', 'Menonjol')['total']);
+
+        $completionResponse = $this->actingAs($user)->get(route('anev.dinas.penyelesaian-tabulasi'));
+        $completionResponse->assertOk()
+            ->assertSee('Rekap Status Per Dinas - Tahap')
+            ->assertSee('TINDAK LANJUT')
+            ->assertSee('STATUS UJI NILAI')
+            ->assertSee('JENIS TABULASI')
+            ->assertSee('TEMUAN')
+            ->assertSee('KONSULTASI')
+            ->assertSee('POSITIF')
+            ->assertSee('openSubUnitModal', false)
+            ->assertSee('Rincian Sub Unit');
+
+        $completionTahap1 = $completionResponse->viewData('tahap1');
+        $dinasCompletion = collect($completionTahap1['rows'])->firstWhere('satker', 'Dinas Perhubungan');
+        $this->assertNotNull($dinasCompletion);
+        $this->assertEquals(2, $dinasCompletion['belum']);
+        $this->assertEquals(3, $dinasCompletion['sudah']);
+        $this->assertEquals(1, $dinasCompletion['koreksi']);
+        $this->assertEquals(2, $dinasCompletion['selesai']);
+        $this->assertEquals(3, $dinasCompletion['temuan']);
+        $this->assertEquals(1, $dinasCompletion['konsultasi']);
+        $this->assertEquals(1, $dinasCompletion['positif']);
+        $this->assertEquals(5, $dinasCompletion['total']);
+        $this->assertArrayHasKey('sub_units', $dinasCompletion);
+        $subCompletion = collect($dinasCompletion['sub_units'])->firstWhere('nama_sub', 'Bidang Lalu Lintas');
+        $this->assertNotNull($subCompletion);
+        $this->assertEquals(2, $subCompletion['belum']);
+        $this->assertEquals(3, $subCompletion['sudah']);
+        $this->assertEquals(1, $subCompletion['koreksi']);
+        $this->assertEquals(2, $subCompletion['selesai']);
+        $this->assertEquals(3, $subCompletion['temuan']);
+        $this->assertEquals(1, $subCompletion['konsultasi']);
+        $this->assertEquals(1, $subCompletion['positif']);
+        $this->assertEquals(5, $subCompletion['total']);
 
         // Assert Sub Units in satker row
         $this->assertNotEmpty($satkerDinas['sub_units']);

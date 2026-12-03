@@ -41,6 +41,73 @@ class AnevKodeTemuanDataTable
         ];
     }
 
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return list<array{kode: string, nama: string, jumlah: int}>
+     */
+    public function chartData(string $lingkup, array $filters): array
+    {
+        $lingkup = ucfirst(strtolower($lingkup));
+        $tahap = in_array((string) ($filters['tahap'] ?? '1'), ['1', '2'], true)
+            ? (string) ($filters['tahap'] ?? '1')
+            : '1';
+        $codes = collect(range(1, 10))->map(fn (int $code): string => str_pad((string) $code, 2, '0', STR_PAD_LEFT))->all();
+
+        $countQuery = DB::table('kka_tabulasis')
+            ->join('kodes', 'kodes.id', '=', 'kka_tabulasis.kode_temuan_id')
+            ->join('kkas', 'kkas.id', '=', 'kka_tabulasis.kka_id')
+            ->join('pkas', 'pkas.id', '=', 'kkas.pka_id')
+            ->join('sprins', 'sprins.id', '=', 'pkas.sprin_id')
+            ->where('kka_tabulasis.jenis_tabulasi', 'Temuan')
+            ->where('kodes.jenis', Kode::JENIS_TEMUAN)
+            ->whereIn('kodes.kode', $codes)
+            ->whereNull('kka_tabulasis.deleted_at')
+            ->whereNull('kkas.deleted_at')
+            ->whereNull('pkas.deleted_at')
+            ->whereNull('sprins.deleted_at')
+            ->where('sprins.sprin_tipe', $lingkup)
+            ->where('sprins.tahap', $tahap);
+
+        if (! empty($filters['dari'])) {
+            $countQuery->whereDate(
+                DB::raw('COALESCE(kkas.tanggal_dibuat, kkas.tanggal_kka, kkas.created_at)'),
+                '>=',
+                $filters['dari']
+            );
+        }
+
+        if (! empty($filters['sampai'])) {
+            $countQuery->whereDate(
+                DB::raw('COALESCE(kkas.tanggal_dibuat, kkas.tanggal_kka, kkas.created_at)'),
+                '<=',
+                $filters['sampai']
+            );
+        }
+
+        if (! empty($filters['jenis_audit']) && $filters['jenis_audit'] !== 'Semua') {
+            $countQuery->where(function ($query) use ($filters): void {
+                $query->where('pkas.jenis_audit', $filters['jenis_audit'])
+                    ->orWhere('pkas.jenis_audit', 'like', '%'.$filters['jenis_audit'].'%');
+            });
+        }
+
+        $counts = $countQuery
+            ->select('kodes.kode')
+            ->selectRaw('COUNT(*) as jumlah')
+            ->groupBy('kodes.kode')
+            ->pluck('jumlah', 'kodes.kode');
+        $names = Kode::query()
+            ->where('jenis', Kode::JENIS_TEMUAN)
+            ->whereIn('kode', $codes)
+            ->pluck('nama', 'kode');
+
+        return collect($codes)->map(fn (string $code): array => [
+            'kode' => $code,
+            'nama' => (string) ($names[$code] ?? ''),
+            'jumlah' => (int) ($counts[$code] ?? 0),
+        ])->all();
+    }
+
     public function toJson(Request $request, string $lingkup): JsonResponse
     {
         $lingkup = ucfirst(strtolower($lingkup));

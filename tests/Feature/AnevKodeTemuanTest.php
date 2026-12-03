@@ -109,7 +109,17 @@ class AnevKodeTemuanTest extends TestCase
             ->assertSee('Anev Per Kode Temuan')
             ->assertSee('KODE TEMUAN')
             ->assertSee('DESKRIPSI KODE TEMUAN')
-            ->assertSee('JUMLAH TEMUAN');
+            ->assertSee('JUMLAH TEMUAN')
+            ->assertSee('Data Table')
+            ->assertSee('Grafik')
+            ->assertSee('GRAFIK JUMLAH TEMUAN PER KODE')
+            ->assertSee('chartData', false);
+
+        $chartData = $page->viewData('chartData');
+        $this->assertCount(10, $chartData);
+        $this->assertSame('01', $chartData[0]['kode']);
+        $this->assertSame(1, $chartData[0]['jumlah']);
+        $this->assertSame('10', $chartData[9]['kode']);
 
         $tableConfig = $page->viewData('tableConfig');
         $this->assertSame(['tahap' => '1'], $tableConfig['filters']);

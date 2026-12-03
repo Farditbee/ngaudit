@@ -80,29 +80,85 @@
                 </p>
             </div>
 
-            <x-data-table
-                :fixed="true"
-                searchPlaceholder="Cari kode atau deskripsi temuan..."
-                emptyMessage="Belum ada kode temuan yang tersedia."
-            >
-                <template x-for="(row, rIndex) in rows" :key="row.id">
-                    <tr
-                        class="border-b border-neutral-200 transition-colors hover:bg-neutral-100/60 last:border-b-0 dark:border-neutral-800 dark:hover:bg-neutral-800/40"
-                        :class="rIndex % 2 === 0 ? 'bg-neutral-50/50 dark:bg-neutral-900/20' : 'bg-white dark:bg-neutral-950'"
+            <div x-data="{ activeView: 'table', chartData: @js($chartData), get maxCount() { return Math.max(1, ...this.chartData.map(item => item.jumlah)); } }">
+                <div class="mb-4 flex items-center gap-2 border-b border-neutral-200 dark:border-neutral-800">
+                    <button
+                        type="button"
+                        class="rounded-md px-4 py-2 text-xs font-semibold uppercase tracking-wider transition-all"
+                        :class="activeView === 'table' ? 'border border-neutral-300 bg-white font-bold text-neutral-800 shadow-2xs dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100' : 'text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200'"
+                        x-on:click="activeView = 'table'"
                     >
-                        <td class="whitespace-nowrap border-r border-neutral-200 px-4 py-3 text-center text-neutral-600 dark:border-neutral-800 dark:text-neutral-400" x-text="row.DT_RowIndex"></td>
-                        <td class="whitespace-nowrap border-r border-neutral-200 px-4 py-3 text-center font-semibold text-neutral-900 dark:border-neutral-800 dark:text-neutral-100" x-text="row.kode"></td>
-                        <td class="border-r border-neutral-200 px-4 py-3 text-neutral-800 dark:border-neutral-800 dark:text-neutral-200" x-text="row.nama"></td>
-                        <td class="whitespace-nowrap px-4 py-3 text-center">
-                            <a
-                                :href="row.trace_url"
-                                class="inline-flex min-w-10 items-center justify-center rounded-full bg-blue-100 px-3 py-1 font-semibold text-blue-700 transition hover:bg-blue-200 hover:text-blue-900 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/80"
-                                x-text="row.temuan_count"
-                            ></a>
-                        </td>
-                    </tr>
-                </template>
-            </x-data-table>
+                        Data Table
+                    </button>
+                    <button
+                        type="button"
+                        class="rounded-md px-4 py-2 text-xs font-semibold uppercase tracking-wider transition-all"
+                        :class="activeView === 'chart' ? 'border border-neutral-300 bg-white font-bold text-neutral-800 shadow-2xs dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100' : 'text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200'"
+                        x-on:click="activeView = 'chart'"
+                    >
+                        Grafik
+                    </button>
+                </div>
+
+                <div x-show="activeView === 'table'">
+                    <x-data-table
+                        :fixed="true"
+                        searchPlaceholder="Cari kode atau deskripsi temuan..."
+                        emptyMessage="Belum ada kode temuan yang tersedia."
+                    >
+                        <template x-for="(row, rIndex) in rows" :key="row.id">
+                            <tr
+                                class="border-b border-neutral-200 transition-colors hover:bg-neutral-100/60 last:border-b-0 dark:border-neutral-800 dark:hover:bg-neutral-800/40"
+                                :class="rIndex % 2 === 0 ? 'bg-neutral-50/50 dark:bg-neutral-900/20' : 'bg-white dark:bg-neutral-950'"
+                            >
+                                <td class="whitespace-nowrap border-r border-neutral-200 px-4 py-3 text-center text-neutral-600 dark:border-neutral-800 dark:text-neutral-400" x-text="row.DT_RowIndex"></td>
+                                <td class="whitespace-nowrap border-r border-neutral-200 px-4 py-3 text-center font-semibold text-neutral-900 dark:border-neutral-800 dark:text-neutral-100" x-text="row.kode"></td>
+                                <td class="border-r border-neutral-200 px-4 py-3 text-neutral-800 dark:border-neutral-800 dark:text-neutral-200" x-text="row.nama"></td>
+                                <td class="whitespace-nowrap px-4 py-3 text-center">
+                                    <a
+                                        :href="row.trace_url"
+                                        class="inline-flex min-w-10 items-center justify-center rounded-full bg-blue-100 px-3 py-1 font-semibold text-blue-700 transition hover:bg-blue-200 hover:text-blue-900 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/80"
+                                        x-text="row.temuan_count"
+                                    ></a>
+                                </td>
+                            </tr>
+                        </template>
+                    </x-data-table>
+                </div>
+
+                <div x-show="activeView === 'chart'" x-cloak>
+                    <div class="rounded-xl border border-neutral-200 bg-neutral-50/50 p-6 dark:border-neutral-800 dark:bg-neutral-900/40">
+                        <div class="mb-6 text-center">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">GRAFIK JUMLAH TEMUAN PER KODE</h3>
+                            <p class="mt-1 text-xs text-neutral-500 dark:text-neutral-400">Kode temuan 01 sampai 10 — Tahap {{ $activeTahap }}</p>
+                        </div>
+
+                        <div class="flex h-80 items-end gap-2 overflow-x-auto border-b border-l border-neutral-300 px-4 pb-0 pt-6 dark:border-neutral-700">
+                            <template x-for="item in chartData" :key="item.kode">
+                                <div class="flex h-full min-w-12 flex-1 flex-col items-center justify-end gap-2">
+                                    <span class="text-[11px] font-bold text-neutral-700 dark:text-neutral-300" x-text="item.jumlah"></span>
+                                    <div
+                                        class="w-full max-w-16 rounded-t-md bg-sky-500 transition-all duration-300 hover:bg-sky-600 dark:bg-sky-600 dark:hover:bg-sky-500"
+                                        :style="`height: ${item.jumlah > 0 ? Math.max((item.jumlah / maxCount) * 100, 3) : 1}%`"
+                                        :title="item.kode + ' - ' + item.nama + ': ' + item.jumlah + ' temuan'"
+                                    ></div>
+                                    <span class="text-xs font-bold text-neutral-700 dark:text-neutral-300" x-text="item.kode"></span>
+                                </div>
+                            </template>
+                        </div>
+
+                        <div class="mt-5 grid grid-cols-2 gap-2 text-xs sm:grid-cols-5 lg:grid-cols-10">
+                            <template x-for="item in chartData" :key="'legend-' + item.kode">
+                                <div class="rounded-md border border-neutral-200 bg-white p-2 text-center dark:border-neutral-800 dark:bg-neutral-950">
+                                    <div class="font-bold text-neutral-800 dark:text-neutral-200" x-text="item.kode"></div>
+                                    <div class="mt-1 text-neutral-500 dark:text-neutral-400" x-text="item.nama || 'Kode temuan'"></div>
+                                    <div class="mt-1 font-bold text-sky-600 dark:text-sky-400" x-text="item.jumlah + ' temuan'"></div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </x-admin-layout>

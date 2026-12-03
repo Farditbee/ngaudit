@@ -47,6 +47,10 @@ class AnevTraceController extends Controller
         $subUnitFilter = $request->query('sub_unit');
         $bidangFilter = $request->query('bidang');
         $tipeTemuanFilter = $request->query('tipe_temuan');
+        $jenisTabulasiFilter = $request->query('jenis_tabulasi');
+        $jenisTabulasi = in_array($jenisTabulasiFilter, KkaTabulasi::JENIS_TABULASIS, true)
+            ? $jenisTabulasiFilter
+            : 'Temuan';
         $statusFilter = $request->query('status_tinjut');
         $kodeTemuanId = (int) $request->query(
             'kode_temuan_id',
@@ -95,7 +99,7 @@ class AnevTraceController extends Controller
 
         // Query KkaTabulasi temuan
         $query = KkaTabulasi::query()
-            ->where('kka_tabulasis.jenis_tabulasi', 'Temuan')
+            ->where('kka_tabulasis.jenis_tabulasi', $jenisTabulasi)
             ->whereNull('kka_tabulasis.deleted_at')
             ->when($kodeTemuanId > 0, function ($query) use ($kodeTemuanId): void {
                 $query->where('kka_tabulasis.kode_temuan_id', $kodeTemuanId);
@@ -162,11 +166,14 @@ class AnevTraceController extends Controller
             ? $this->normalizeBidang((string) $bidangFilter)
             : null;
 
-        $filtered = $rawResults->filter(function (KkaTabulasi $t) use ($kodeTemuanId, $tipeTemuanFilter, $satkerFilter, $subUnitFilter, $normalizedBidangTarget, $statusFilter) {
+        $filtered = $rawResults->filter(function (KkaTabulasi $t) use ($kodeTemuanId, $tipeTemuanFilter, $jenisTabulasiFilter, $satkerFilter, $subUnitFilter, $normalizedBidangTarget, $statusFilter) {
             if ($kodeTemuanId > 0 && (int) $t->kode_temuan_id !== $kodeTemuanId) {
                 return false;
             }
             if (in_array($tipeTemuanFilter, KkaTabulasi::TIPE_TEMUANS, true) && $t->tipe_temuan !== $tipeTemuanFilter) {
+                return false;
+            }
+            if (in_array($jenisTabulasiFilter, KkaTabulasi::JENIS_TABULASIS, true) && $t->jenis_tabulasi !== $jenisTabulasiFilter) {
                 return false;
             }
 
