@@ -46,6 +46,7 @@ class AnevTraceController extends Controller
         $satkerFilter = $request->query('satker');
         $subUnitFilter = $request->query('sub_unit');
         $bidangFilter = $request->query('bidang');
+        $tipeTemuanFilter = $request->query('tipe_temuan');
         $statusFilter = $request->query('status_tinjut');
         $kodeTemuanId = (int) $request->query(
             'kode_temuan_id',
@@ -98,6 +99,9 @@ class AnevTraceController extends Controller
             ->whereNull('kka_tabulasis.deleted_at')
             ->when($kodeTemuanId > 0, function ($query) use ($kodeTemuanId): void {
                 $query->where('kka_tabulasis.kode_temuan_id', $kodeTemuanId);
+            })
+            ->when(in_array($tipeTemuanFilter, KkaTabulasi::TIPE_TEMUANS, true), function ($query) use ($tipeTemuanFilter): void {
+                $query->where('kka_tabulasis.tipe_temuan', $tipeTemuanFilter);
             })
             ->whereHas('kka', function ($qKka) use ($lingkup, $tahap, $dariFilter, $sampaiFilter, $jenisAuditFilter) {
                 $qKka->whereNull('deleted_at');
@@ -158,8 +162,11 @@ class AnevTraceController extends Controller
             ? $this->normalizeBidang((string) $bidangFilter)
             : null;
 
-        $filtered = $rawResults->filter(function (KkaTabulasi $t) use ($kodeTemuanId, $satkerFilter, $subUnitFilter, $normalizedBidangTarget, $statusFilter) {
+        $filtered = $rawResults->filter(function (KkaTabulasi $t) use ($kodeTemuanId, $tipeTemuanFilter, $satkerFilter, $subUnitFilter, $normalizedBidangTarget, $statusFilter) {
             if ($kodeTemuanId > 0 && (int) $t->kode_temuan_id !== $kodeTemuanId) {
+                return false;
+            }
+            if (in_array($tipeTemuanFilter, KkaTabulasi::TIPE_TEMUANS, true) && $t->tipe_temuan !== $tipeTemuanFilter) {
                 return false;
             }
 
@@ -265,6 +272,7 @@ class AnevTraceController extends Controller
             'satkerFilter' => $satkerFilter,
             'subUnitFilter' => $subUnitFilter,
             'bidangFilter' => $bidangFilter,
+            'tipeTemuanFilter' => $tipeTemuanFilter,
             'statusFilter' => $statusFilter,
             'kodeTemuanFilter' => $kodeTemuanId > 0 ? $kodeTemuanId : null,
             'kodeTemuanDisplay' => $kodeTemuanDisplay,

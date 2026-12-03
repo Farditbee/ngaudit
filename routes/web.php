@@ -170,8 +170,10 @@ Route::middleware('auth')->group(function () {
 
     Route::prefix('anev')->name('anev.')->group(function () {
         Route::get('/dinas', [AnevTabulasiController::class, 'dinas'])->name('dinas');
+        Route::get('/dinas/tipe-temuan', [AnevTabulasiController::class, 'dinasTipeTemuan'])->name('dinas.tipe-temuan');
         Route::get('/dinas/kode-temuan', [AnevTabulasiController::class, 'dinasKodeTemuan'])->name('dinas.kode-temuan');
         Route::get('/kecamatan', [AnevTabulasiController::class, 'kecamatan'])->name('kecamatan');
+        Route::get('/kecamatan/tipe-temuan', [AnevTabulasiController::class, 'kecamatanTipeTemuan'])->name('kecamatan.tipe-temuan');
         Route::get('/kecamatan/kode-temuan', [AnevTabulasiController::class, 'kecamatanKodeTemuan'])->name('kecamatan.kode-temuan');
         Route::get('/trace/{lingkup}/cetak', [AnevTraceController::class, 'print'])
             ->where('lingkup', 'dinas|kecamatan')

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Anev;
 
 use App\DataTables\Anev\AnevKodeTemuanDataTable;
 use App\Http\Controllers\Controller;
+use App\Models\KkaTabulasi;
 use App\Models\StrukturPerangkatDaerah;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -27,6 +28,22 @@ class AnevTabulasiController extends Controller
     public function kecamatan(Request $request): View
     {
         return $this->renderView($request, 'Kecamatan');
+    }
+
+    /**
+     * Tampilkan Anev Tabulasi Per Tipe Temuan untuk lingkup Dinas.
+     */
+    public function dinasTipeTemuan(Request $request): View
+    {
+        return $this->renderTipeTemuanView($request, 'Dinas');
+    }
+
+    /**
+     * Tampilkan Anev Tabulasi Per Tipe Temuan untuk lingkup Kecamatan.
+     */
+    public function kecamatanTipeTemuan(Request $request): View
+    {
+        return $this->renderTipeTemuanView($request, 'Kecamatan');
     }
 
     /**
@@ -97,6 +114,206 @@ class AnevTabulasiController extends Controller
             'tahap1' => $tahap1Data,
             'tahap2' => $tahap2Data,
         ]);
+    }
+
+    /**
+     * Render Anev Tabulasi Per Tipe Temuan.
+     */
+    protected function renderTipeTemuanView(Request $request, string $lingkup): View
+    {
+        $filters = [
+            'dari' => $request->query('dari'),
+            'sampai' => $request->query('sampai'),
+            'jenis_audit' => $request->query('jenis_audit'),
+        ];
+
+        return view('anev.tabulasi-tipe-temuan', [
+            'lingkup' => $lingkup,
+            'activeTahap' => in_array((int) $request->query('tahap', 1), [1, 2], true)
+                ? (int) $request->query('tahap', 1)
+                : 1,
+            'filters' => $filters,
+            'tahap1' => $this->getRekapDataByTipe($lingkup, '1', $filters),
+            'tahap2' => $this->getRekapDataByTipe($lingkup, '2', $filters),
+        ]);
+    }
+
+    /**
+     * Hitung rekapitulasi temuan berdasarkan tipe temuan untuk lingkup dan tahap tertentu.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    protected function getRekapDataByTipe(string $lingkup, string $tahap, array $filters = []): array
+    {
+        $sprinDates = DB::table('sprins')
+            ->whereNull('deleted_at')
+            ->where('sprin_tipe', $lingkup)
+            ->where('tahap', $tahap)
+            ->selectRaw('MIN(tgl_mulai) as min_mulai, MAX(tgl_akhir) as max_akhir')
+            ->first();
+
+        $dateRange = '-';
+        if ($sprinDates?->min_mulai && $sprinDates?->max_akhir) {
+            $dateRange = $sprinDates->min_mulai.' s.d '.$sprinDates->max_akhir;
+        }
+
+        if (! empty($filters['dari']) || ! empty($filters['sampai'])) {
+            $dateRange = ($filters['dari'] ?: 'Awal').' s.d '.($filters['sampai'] ?: 'Akhir');
+        }
+
+        $query = DB::table('kka_tabulasis')
+            ->where('kka_tabulasis.jenis_tabulasi', 'Temuan')
+            ->whereNull('kka_tabulasis.deleted_at')
+            ->join('kkas', 'kkas.id', '=', 'kka_tabulasis.kka_id')
+            ->whereNull('kkas.deleted_at')
+            ->join('pkas', 'pkas.id', '=', 'kkas.pka_id')
+            ->whereNull('pkas.deleted_at')
+            ->join('sprins', 'sprins.id', '=', 'pkas.sprin_id')
+            ->whereNull('sprins.deleted_at')
+            ->where('sprins.sprin_tipe', $lingkup)
+            ->where('sprins.tahap', $tahap)
+            ->when(! empty($filters['dari']), function ($query) use ($filters): void {
+                $query->whereDate(
+                    DB::raw('COALESCE(kkas.tanggal_dibuat, kkas.tanggal_kka, kkas.created_at)'),
+                    '>=',
+                    $filters['dari']
+                );
+            })
+            ->when(! empty($filters['sampai']), function ($query) use ($filters): void {
+                $query->whereDate(
+                    DB::raw('COALESCE(kkas.tanggal_dibuat, kkas.tanggal_kka, kkas.created_at)'),
+                    '<=',
+                    $filters['sampai']
+                );
+            })
+            ->when(! empty($filters['jenis_audit']) && $filters['jenis_audit'] !== 'Semua', function ($query) use ($filters): void {
+                $query->where(function ($subQuery) use ($filters): void {
+                    $subQuery->where('pkas.jenis_audit', $filters['jenis_audit'])
+                        ->orWhere('pkas.jenis_audit', 'like', '%'.$filters['jenis_audit'].'%');
+                });
+            })
+            ->leftJoin('struktur_perangkat_daerah as spd_sprin', 'spd_sprin.id', '=', 'sprins.struktur_perangkat_daerah_id')
+            ->leftJoin('struktur_perangkat_daerah as spd_kka', 'spd_kka.id', '=', 'kkas.struktur_perangkat_daerah_id')
+            ->leftJoin('struktur_perangkat_daerah as spd_kka_parent', 'spd_kka_parent.id', '=', 'spd_kka.parent_id')
+            ->select([
+                'kka_tabulasis.tipe_temuan',
+                'kka_tabulasis.status_tinjut',
+                'kka_tabulasis.tindak_lanjut',
+                'pkas.sasaran_auditi',
+                'spd_sprin.nama_unit as satker_sprin',
+                'spd_kka.nama_unit as satker_kka',
+                'spd_kka.level as spd_kka_level',
+                'spd_kka_parent.nama_unit as satker_kka_parent',
+            ])
+            ->get();
+
+        $typeMap = collect(KkaTabulasi::TIPE_TEMUANS)->mapWithKeys(fn (string $type): array => [
+            $type => [
+                'belum' => 0,
+                'sudah' => 0,
+                'koreksi' => 0,
+                'selesai' => 0,
+                'total' => 0,
+            ],
+        ])->all();
+        $satkerMap = [];
+
+        foreach ($query as $item) {
+            $type = in_array($item->tipe_temuan, KkaTabulasi::TIPE_TEMUANS, true)
+                ? $item->tipe_temuan
+                : null;
+            if ($type === null) {
+                continue;
+            }
+
+            $hasTinjut = ! empty($item->tindak_lanjut) && trim(strip_tags((string) $item->tindak_lanjut)) !== '';
+            $isSudah = in_array($item->status_tinjut, ['Sudah Ditinjut', 'Dalam Proses', 'Koreksi', 'Belum Sesuai', 'Selesai'], true) || $hasTinjut;
+            $typeMap[$type]['total']++;
+
+            if (! $isSudah) {
+                $typeMap[$type]['belum']++;
+            } elseif ($item->status_tinjut === 'Selesai') {
+                $typeMap[$type]['sudah']++;
+                $typeMap[$type]['selesai']++;
+            } else {
+                $typeMap[$type]['sudah']++;
+                $typeMap[$type]['koreksi']++;
+            }
+
+            $satkerName = $this->resolveSatkerName(
+                $item->satker_sprin,
+                $item->satker_kka,
+                $item->spd_kka_level !== null ? (int) $item->spd_kka_level : null,
+                $item->satker_kka_parent,
+                $item->sasaran_auditi
+            );
+            $subName = ! empty($item->satker_kka) && (int) $item->spd_kka_level > 1
+                ? trim((string) $item->satker_kka)
+                : 'Unit Induk';
+
+            if (! isset($satkerMap[$satkerName])) {
+                $satkerMap[$satkerName] = array_merge(
+                    ['satker' => $satkerName, 'jumlah' => 0, '_sub_map' => []],
+                    collect(KkaTabulasi::TIPE_TEMUANS)->mapWithKeys(fn (string $name): array => [strtolower($name) => 0])->all()
+                );
+            }
+            if (! isset($satkerMap[$satkerName]['_sub_map'][$subName])) {
+                $satkerMap[$satkerName]['_sub_map'][$subName] = array_merge(
+                    ['nama_sub' => $subName, 'jumlah' => 0],
+                    collect(KkaTabulasi::TIPE_TEMUANS)->mapWithKeys(fn (string $name): array => [strtolower($name) => 0])->all()
+                );
+            }
+
+            $typeKey = strtolower($type);
+            $satkerMap[$satkerName][$typeKey]++;
+            $satkerMap[$satkerName]['jumlah']++;
+            $satkerMap[$satkerName]['_sub_map'][$subName][$typeKey]++;
+            $satkerMap[$satkerName]['_sub_map'][$subName]['jumlah']++;
+        }
+
+        $rows = collect($typeMap)->map(fn (array $counts, string $type): array => array_merge(['tipe_temuan' => $type], $counts))->values()->all();
+        $total = collect($typeMap)->reduce(function (array $carry, array $counts): array {
+            foreach ($carry as $key => $value) {
+                $carry[$key] += $counts[$key];
+            }
+
+            return $carry;
+        }, ['belum' => 0, 'sudah' => 0, 'koreksi' => 0, 'selesai' => 0, 'total' => 0]);
+
+        ksort($satkerMap);
+        $satkerRows = [];
+        $satkerTotal = array_merge(
+            ['jumlah' => 0],
+            collect(KkaTabulasi::TIPE_TEMUANS)->mapWithKeys(fn (string $name): array => [strtolower($name) => 0])->all()
+        );
+
+        foreach ($satkerMap as $index => $satker) {
+            $subUnits = [];
+            foreach ($satker['_sub_map'] as $subIndex => $subUnit) {
+                $subUnits[] = array_merge(['no' => count($subUnits) + 1], $subUnit);
+            }
+            unset($satker['_sub_map']);
+            $satkerRows[] = array_merge(['no' => count($satkerRows) + 1], $satker, ['sub_units' => $subUnits]);
+
+            foreach ($satkerTotal as $key => $value) {
+                $satkerTotal[$key] += $satker[$key];
+            }
+        }
+
+        return [
+            'tahap' => $tahap,
+            'tahap_roman' => match ($tahap) {
+                '1' => 'TAHAP I',
+                '2' => 'TAHAP II',
+                default => 'TAHAP '.$tahap,
+            },
+            'date_range' => $dateRange,
+            'rows' => $rows,
+            'total' => $total,
+            'satker_rows' => $satkerRows,
+            'satker_total' => $satkerTotal,
+        ];
     }
 
     /**

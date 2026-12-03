@@ -516,6 +516,7 @@ class AnevDummyTemuanSeeder extends Seeder
             $uraianTemuan = $meta['temuan'][$idx % count($meta['temuan'])];
             $tindakLanjut = null;
             $statusTinjut = $status;
+            $tipeTemuan = KkaTabulasi::TIPE_TEMUANS[$idx % count(KkaTabulasi::TIPE_TEMUANS)];
             $kodeTemuanKode = $kodeTemuanCodes[$idx % count($kodeTemuanCodes)];
             $kodeTemuan = $kodeTemuanMap->get($kodeTemuanKode);
 
@@ -542,7 +543,7 @@ class AnevDummyTemuanSeeder extends Seeder
                 'jenis_tabulasi' => 'Temuan',
                 'bidang' => $bidang,
                 'nomor' => sprintf('%02d', ($idx % 50) + 1),
-                'tipe_temuan' => 'Baru',
+                'tipe_temuan' => $tipeTemuan,
                 'kode_temuan_id' => $kodeTemuan->id,
                 'sub_kode_temuan_id' => $subKodeTemuan?->id,
                 'nilai_temuan' => $nilaiTemuan,

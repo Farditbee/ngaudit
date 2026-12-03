@@ -21,6 +21,8 @@ class AnevTabulasiTest extends TestCase
     {
         $this->get(route('anev.dinas'))->assertRedirect(route('login'));
         $this->get(route('anev.kecamatan'))->assertRedirect(route('login'));
+        $this->get(route('anev.dinas.tipe-temuan'))->assertRedirect(route('login'));
+        $this->get(route('anev.kecamatan.tipe-temuan'))->assertRedirect(route('login'));
     }
 
     public function test_authenticated_user_can_view_anev_dinas_and_kecamatan(): void
@@ -47,6 +49,20 @@ class AnevTabulasiTest extends TestCase
             ->assertSee('REKAPITULASI JUMLAH TEMUAN')
             ->assertSee('OPERASIONAL')
             ->assertSee('TOTAL');
+
+        $this->actingAs($user)->get(route('anev.dinas.tipe-temuan'))
+            ->assertOk()
+            ->assertSee('REKAPITULASI TIPE TEMUAN')
+            ->assertSee('BARU')
+            ->assertSee('BERULANG')
+            ->assertSee('MENONJOL');
+
+        $this->actingAs($user)->get(route('anev.kecamatan.tipe-temuan'))
+            ->assertOk()
+            ->assertSee('REKAPITULASI TIPE TEMUAN')
+            ->assertSee('BARU')
+            ->assertSee('BERULANG')
+            ->assertSee('MENONJOL');
     }
 
     public function test_anev_tabulasi_calculates_counts_accurately_per_lingkup_and_tahap(): void
@@ -159,6 +175,17 @@ class AnevTabulasiTest extends TestCase
             'status' => 'Final',
         ]);
 
+        KkaTabulasi::query()
+            ->where('kka_id', $kkaOperasional->id)
+            ->orderBy('id')
+            ->get()
+            ->values()
+            ->each(function (KkaTabulasi $tabulasi, int $index): void {
+                $tabulasi->update([
+                    'tipe_temuan' => KkaTabulasi::TIPE_TEMUANS[$index],
+                ]);
+            });
+
         $response = $this->actingAs($user)->get(route('anev.dinas'));
         $response->assertOk()
             ->assertSee('2026-03-03 s.d 2026-03-04')
@@ -202,6 +229,22 @@ class AnevTabulasiTest extends TestCase
         $this->assertEquals(0, $tahap1['satker_total']['logistik']);
         $this->assertEquals(0, $tahap1['satker_total']['garkeu']);
         $this->assertEquals(3, $tahap1['satker_total']['jumlah']);
+
+        $typeResponse = $this->actingAs($user)->get(route('anev.dinas.tipe-temuan'));
+        $typeResponse->assertOk()
+            ->assertSee('Rekap Status Per Tipe Temuan')
+            ->assertSee('DIAGRAM TIPE TEMUAN')
+            ->assertSee('chartCanvas', false)
+            ->assertSee('drawChart', false)
+            ->assertSee('BARU')
+            ->assertSee('BERULANG')
+            ->assertSee('MENONJOL');
+
+        $typeTahap1 = $typeResponse->viewData('tahap1');
+        $this->assertEquals(3, $typeTahap1['total']['total']);
+        $this->assertEquals(1, collect($typeTahap1['rows'])->firstWhere('tipe_temuan', 'Baru')['total']);
+        $this->assertEquals(1, collect($typeTahap1['rows'])->firstWhere('tipe_temuan', 'Berulang')['total']);
+        $this->assertEquals(1, collect($typeTahap1['rows'])->firstWhere('tipe_temuan', 'Menonjol')['total']);
 
         // Assert Sub Units in satker row
         $this->assertNotEmpty($satkerDinas['sub_units']);

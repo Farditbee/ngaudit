@@ -104,6 +104,7 @@ class AnevTraceTest extends TestCase
             'kka_id' => $kkaOperasional->id,
             'jenis_tabulasi' => 'Temuan',
             'nomor' => '1',
+            'tipe_temuan' => 'Baru',
             'uraian_temuan' => 'Temuan Operasional Uji Petik Kendaraan',
             'kriteria_id' => 1,
             'status_tinjut' => 'Selesai',
@@ -135,6 +136,10 @@ class AnevTraceTest extends TestCase
         $this->actingAs($user)->get('/trace_anev_data_temuan_dinas?tahap=1&bidang=GARKEU')
             ->assertOk()
             ->assertSee('Tidak ada data temuan audit');
+
+        $typeFiltered = $this->actingAs($user)->get('/trace_anev_data_temuan_dinas?tahap=1&tipe_temuan=Baru');
+        $typeFiltered->assertOk();
+        $this->assertCount(1, $typeFiltered->viewData('tabulasis'));
     }
 
     public function test_trace_filters_rows_by_kode_temuan_id_including_encoded_query_separator(): void

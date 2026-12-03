@@ -33,10 +33,12 @@
             'items' => [
                 ['label' => 'Dinas', 'icon' => 'landmark', 'open' => request()->routeIs('anev.dinas*'), 'children' => [
                     ['label' => 'Tabulasi Per Bidang', 'href' => route('anev.dinas'), 'active' => request()->routeIs('anev.dinas')],
+                    ['label' => 'Tabulasi Per Tipe Temuan', 'href' => route('anev.dinas.tipe-temuan'), 'active' => request()->routeIs('anev.dinas.tipe-temuan')],
                     ['label' => 'Tabulasi Per Kode Temuan', 'href' => route('anev.dinas.kode-temuan'), 'active' => request()->routeIs('anev.dinas.kode-temuan')],
                 ]],
                 ['label' => 'Kecamatan', 'icon' => 'locate-fixed', 'open' => request()->routeIs('anev.kecamatan*'), 'children' => [
                     ['label' => 'Tabulasi Per Bidang', 'href' => route('anev.kecamatan'), 'active' => request()->routeIs('anev.kecamatan')],
+                    ['label' => 'Tabulasi Per Tipe Temuan', 'href' => route('anev.kecamatan.tipe-temuan'), 'active' => request()->routeIs('anev.kecamatan.tipe-temuan')],
                     ['label' => 'Tabulasi Per Kode Temuan', 'href' => route('anev.kecamatan.kode-temuan'), 'active' => request()->routeIs('anev.kecamatan.kode-temuan')],
                 ]],
             ],
@@ -124,10 +126,12 @@
                 'items' => [
                     ['label' => 'Dinas', 'icon' => 'landmark', 'open' => request()->routeIs('anev.dinas*'), 'children' => [
                         ['label' => 'Tabulasi Per Bidang', 'href' => route('anev.dinas'), 'active' => request()->routeIs('anev.dinas')],
+                        ['label' => 'Tabulasi Per Tipe Temuan', 'href' => route('anev.dinas.tipe-temuan'), 'active' => request()->routeIs('anev.dinas.tipe-temuan')],
                         ['label' => 'Anev Per Kode Temuan', 'href' => route('anev.dinas.kode-temuan'), 'active' => request()->routeIs('anev.dinas.kode-temuan')],
                     ]],
                     ['label' => 'Kecamatan', 'icon' => 'locate-fixed', 'open' => request()->routeIs('anev.kecamatan*'), 'children' => [
                         ['label' => 'Tabulasi Per Bidang', 'href' => route('anev.kecamatan'), 'active' => request()->routeIs('anev.kecamatan')],
+                        ['label' => 'Tabulasi Per Tipe Temuan', 'href' => route('anev.kecamatan.tipe-temuan'), 'active' => request()->routeIs('anev.kecamatan.tipe-temuan')],
                         ['label' => 'Anev Per Kode Temuan', 'href' => route('anev.kecamatan.kode-temuan'), 'active' => request()->routeIs('anev.kecamatan.kode-temuan')],
                     ]],
                 ],
