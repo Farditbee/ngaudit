@@ -139,24 +139,15 @@ class AnevTabulasiController extends Controller
     protected function getPenyelesaianTabulasiData(string $lingkup, string $tahap, array $filters = []): array
     {
         $baseData = $this->getRekapData($lingkup, $tahap, $filters);
+        $emptyMetrics = $this->emptyPenyelesaianMetrics();
         $rows = collect($baseData['satker_rows'])->mapWithKeys(fn (array $row): array => [
             $row['satker'] => [
                 'satker' => $row['satker'],
-                'belum' => 0,
-                'sudah' => 0,
-                'koreksi' => 0,
-                'selesai' => 0,
-                'total' => 0,
-                ...collect(KkaTabulasi::JENIS_TABULASIS)->mapWithKeys(fn (string $jenis): array => [strtolower($jenis) => 0])->all(),
+                ...$emptyMetrics,
                 '_sub_map' => collect($row['sub_units'] ?? [])->mapWithKeys(fn (array $subUnit): array => [
                     $subUnit['nama_sub'] => [
                         'nama_sub' => $subUnit['nama_sub'],
-                        'belum' => 0,
-                        'sudah' => 0,
-                        'koreksi' => 0,
-                        'selesai' => 0,
-                        'total' => 0,
-                        ...collect(KkaTabulasi::JENIS_TABULASIS)->mapWithKeys(fn (string $jenis): array => [strtolower($jenis) => 0])->all(),
+                        ...$emptyMetrics,
                     ],
                 ])->all(),
             ],
@@ -199,6 +190,7 @@ class AnevTabulasiController extends Controller
                 'kka_tabulasis.jenis_tabulasi',
                 'kka_tabulasis.status_tinjut',
                 'kka_tabulasis.tindak_lanjut',
+                'kka_tabulasis.nilai_temuan',
                 'pkas.sasaran_auditi',
                 'spd_sprin.nama_unit as satker_sprin',
                 'spd_kka.nama_unit as satker_kka',
@@ -223,6 +215,23 @@ class AnevTabulasiController extends Controller
             }
         };
 
+        $incrementValues = function (array &$values, object $item): void {
+            $value = (float) ($item->nilai_temuan ?? 0);
+            $hasTinjut = ! empty($item->tindak_lanjut) && trim(strip_tags((string) $item->tindak_lanjut)) !== '';
+            $isSudah = in_array($item->status_tinjut, ['Sudah Ditinjut', 'Dalam Proses', 'Koreksi', 'Belum Sesuai', 'Selesai'], true) || $hasTinjut;
+
+            $values['total_nilai'] += $value;
+            if (! $isSudah) {
+                $values['belum_nilai'] += $value;
+            } elseif ($item->status_tinjut === 'Selesai') {
+                $values['sudah_nilai'] += $value;
+                $values['selesai_nilai'] += $value;
+            } else {
+                $values['sudah_nilai'] += $value;
+                $values['koreksi_nilai'] += $value;
+            }
+        };
+
         foreach ($query as $item) {
             $satkerName = $this->resolveSatkerName(
                 $item->satker_sprin,
@@ -235,12 +244,7 @@ class AnevTabulasiController extends Controller
             if (! $rows->has($satkerName)) {
                 $rows->put($satkerName, [
                     'satker' => $satkerName,
-                    'belum' => 0,
-                    'sudah' => 0,
-                    'koreksi' => 0,
-                    'selesai' => 0,
-                    'total' => 0,
-                    ...collect(KkaTabulasi::JENIS_TABULASIS)->mapWithKeys(fn (string $jenis): array => [strtolower($jenis) => 0])->all(),
+                    ...$emptyMetrics,
                     '_sub_map' => [],
                 ]);
             }
@@ -256,12 +260,7 @@ class AnevTabulasiController extends Controller
             if (! isset($row['_sub_map'][$subName])) {
                 $row['_sub_map'][$subName] = [
                     'nama_sub' => $subName,
-                    'belum' => 0,
-                    'sudah' => 0,
-                    'koreksi' => 0,
-                    'selesai' => 0,
-                    'total' => 0,
-                    ...collect(KkaTabulasi::JENIS_TABULASIS)->mapWithKeys(fn (string $jenis): array => [strtolower($jenis) => 0])->all(),
+                    ...$emptyMetrics,
                 ];
             }
 
@@ -270,10 +269,14 @@ class AnevTabulasiController extends Controller
             }
 
             $incrementCounts($row, $item);
+            $incrementValues($row, $item);
             $typeKey = strtolower((string) $item->jenis_tabulasi);
             $row[$typeKey]++;
+            $row[$typeKey.'_nilai'] += (float) ($item->nilai_temuan ?? 0);
             $row['_sub_map'][$subName][$typeKey]++;
+            $row['_sub_map'][$subName][$typeKey.'_nilai'] += (float) ($item->nilai_temuan ?? 0);
             $incrementCounts($row['_sub_map'][$subName], $item);
+            $incrementValues($row['_sub_map'][$subName], $item);
             $rows->put($satkerName, $row);
         }
 
@@ -288,21 +291,12 @@ class AnevTabulasiController extends Controller
             return array_merge(['no' => $index + 1], $row);
         })->all();
         $total = collect($rows)->reduce(function (array $carry, array $row): array {
-            foreach (['belum', 'sudah', 'koreksi', 'selesai', 'temuan', 'konsultasi', 'positif', 'total'] as $key) {
+            foreach (array_keys($carry) as $key) {
                 $carry[$key] += $row[$key];
             }
 
             return $carry;
-        }, [
-            'belum' => 0,
-            'sudah' => 0,
-            'koreksi' => 0,
-            'selesai' => 0,
-            'temuan' => 0,
-            'konsultasi' => 0,
-            'positif' => 0,
-            'total' => 0,
-        ]);
+        }, $emptyMetrics);
 
         return [
             'tahap' => $tahap,
@@ -311,6 +305,33 @@ class AnevTabulasiController extends Controller
             'rows' => $rows,
             'total' => $total,
         ];
+    }
+
+    /**
+     * @return array<string, int|float>
+     */
+    protected function emptyPenyelesaianMetrics(): array
+    {
+        $metrics = [
+            'belum' => 0,
+            'sudah' => 0,
+            'koreksi' => 0,
+            'selesai' => 0,
+            'total' => 0,
+            'belum_nilai' => 0.0,
+            'sudah_nilai' => 0.0,
+            'koreksi_nilai' => 0.0,
+            'selesai_nilai' => 0.0,
+            'total_nilai' => 0.0,
+        ];
+
+        foreach (KkaTabulasi::JENIS_TABULASIS as $jenis) {
+            $key = strtolower($jenis);
+            $metrics[$key] = 0;
+            $metrics[$key.'_nilai'] = 0.0;
+        }
+
+        return $metrics;
     }
 
     /**

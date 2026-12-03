@@ -80,7 +80,29 @@
                 </p>
             </div>
 
-            <div x-data="{ activeView: 'table', chartData: @js($chartData), get maxCount() { return Math.max(1, ...this.chartData.map(item => item.jumlah)); } }">
+            <div
+                x-data="{
+                    activeView: 'table',
+                    chartData: @js($chartData),
+                    chartColors: ['#0ea5e9', '#8b5cf6', '#f97316', '#10b981', '#ef4444', '#eab308', '#ec4899', '#6366f1', '#14b8a6', '#f43f5e'],
+                    get maxCount() {
+                        const maximum = Math.max(1, ...this.chartData.map(item => item.jumlah));
+                        const step = Math.max(1, Math.ceil(maximum / 5));
+
+                        return Math.ceil(maximum / step) * step;
+                    },
+                    get yAxisTicks() {
+                        const step = Math.max(1, Math.ceil(this.maxCount / 5));
+
+                        return Array.from({ length: Math.floor(this.maxCount / step) + 1 }, (_, index) => this.maxCount - (index * step));
+                    },
+                    colorForCode(kode) {
+                        const index = Number.parseInt(kode, 10) - 1;
+
+                        return this.chartColors[index >= 0 ? index % this.chartColors.length : 0];
+                    },
+                }"
+            >
                 <div class="mb-4 flex items-center gap-2 border-b border-neutral-200 dark:border-neutral-800">
                     <button
                         type="button"
@@ -133,26 +155,45 @@
                             <p class="mt-1 text-xs text-neutral-500 dark:text-neutral-400">Kode temuan 01 sampai 10 — Tahap {{ $activeTahap }}</p>
                         </div>
 
-                        <div class="flex h-80 items-end gap-2 overflow-x-auto border-b border-l border-neutral-300 px-4 pb-0 pt-6 dark:border-neutral-700">
-                            <template x-for="item in chartData" :key="item.kode">
-                                <div class="flex h-full min-w-12 flex-1 flex-col items-center justify-end gap-2">
-                                    <span class="text-[11px] font-bold text-neutral-700 dark:text-neutral-300" x-text="item.jumlah"></span>
+                        <div class="flex h-80">
+                            <div class="flex w-9 shrink-0 flex-col justify-between border-b border-l border-neutral-300 py-5 pr-2 text-right text-[10px] font-medium text-neutral-500 dark:border-neutral-700 dark:text-neutral-400">
+                                <template x-for="tick in yAxisTicks" :key="'y-' + tick">
+                                    <span x-text="tick"></span>
+                                </template>
+                            </div>
+
+                            <div class="relative min-w-0 flex-1 overflow-x-auto border-b border-neutral-300 dark:border-neutral-700">
+                                <template x-for="tick in yAxisTicks" :key="'grid-' + tick">
                                     <div
-                                        class="w-full max-w-16 rounded-t-md bg-sky-500 transition-all duration-300 hover:bg-sky-600 dark:bg-sky-600 dark:hover:bg-sky-500"
-                                        :style="`height: ${item.jumlah > 0 ? Math.max((item.jumlah / maxCount) * 100, 3) : 1}%`"
-                                        :title="item.kode + ' - ' + item.nama + ': ' + item.jumlah + ' temuan'"
+                                        class="pointer-events-none absolute left-0 right-0 border-t border-dashed border-neutral-200 dark:border-neutral-800"
+                                        :style="`bottom: ${(tick / maxCount) * 100}%`"
                                     ></div>
-                                    <span class="text-xs font-bold text-neutral-700 dark:text-neutral-300" x-text="item.kode"></span>
+                                </template>
+
+                                <div class="relative z-10 flex h-full min-w-[680px] items-end gap-2 px-4 pb-0 pt-5">
+                                    <template x-for="item in chartData" :key="item.kode">
+                                        <div class="flex h-full min-w-12 flex-1 flex-col items-center justify-end gap-2">
+                                            <span class="text-[10px] font-bold text-neutral-700 dark:text-neutral-300" x-text="item.jumlah"></span>
+                                            <div
+                                                class="w-full max-w-16 rounded-t-md transition-all duration-300 hover:brightness-110"
+                                                :style="`height: ${item.jumlah > 0 ? Math.max((item.jumlah / maxCount) * 100, 3) : 1}%; background-color: ${colorForCode(item.kode)}`"
+                                                :title="item.kode + ' - ' + item.nama + ': ' + item.jumlah"
+                                            ></div>
+                                            <span class="text-[10px] font-bold text-neutral-700 dark:text-neutral-300" x-text="item.kode"></span>
+                                        </div>
+                                    </template>
                                 </div>
-                            </template>
+                            </div>
                         </div>
 
-                        <div class="mt-5 grid grid-cols-2 gap-2 text-xs sm:grid-cols-5 lg:grid-cols-10">
+                        <div class="mt-5 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-5 lg:grid-cols-10">
                             <template x-for="item in chartData" :key="'legend-' + item.kode">
-                                <div class="rounded-md border border-neutral-200 bg-white p-2 text-center dark:border-neutral-800 dark:bg-neutral-950">
-                                    <div class="font-bold text-neutral-800 dark:text-neutral-200" x-text="item.kode"></div>
-                                    <div class="mt-1 text-neutral-500 dark:text-neutral-400" x-text="item.nama || 'Kode temuan'"></div>
-                                    <div class="mt-1 font-bold text-sky-600 dark:text-sky-400" x-text="item.jumlah + ' temuan'"></div>
+                                <div class="rounded-md border border-neutral-200 bg-white p-1.5 text-center dark:border-neutral-800 dark:bg-neutral-950">
+                                    <div class="flex items-center justify-center gap-1 font-bold text-neutral-800 dark:text-neutral-200">
+                                        <span class="h-2 w-2 rounded-full" :style="`background-color: ${colorForCode(item.kode)}`"></span>
+                                        <span x-text="item.kode"></span>
+                                    </div>
+                                    <div class="mt-1 min-h-9 text-[10px] leading-tight text-neutral-500 dark:text-neutral-400" x-text="item.nama || 'Kode'"></div>
                                 </div>
                             </template>
                         </div>

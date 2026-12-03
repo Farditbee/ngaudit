@@ -167,6 +167,7 @@ class AnevTabulasiTest extends TestCase
             'rekomendasi' => 'Rekomendasi 1',
             'status_tinjut' => 'Belum Ditinjut',
             'tindak_lanjut' => null,
+            'nilai_temuan' => 1000000,
             'status' => 'Final',
         ]);
 
@@ -182,6 +183,7 @@ class AnevTabulasiTest extends TestCase
             'rekomendasi' => 'Rekomendasi 2',
             'status_tinjut' => 'Koreksi',
             'tindak_lanjut' => '<p>Perbaikan</p>',
+            'nilai_temuan' => 2500000,
             'status' => 'Final',
         ]);
 
@@ -197,6 +199,7 @@ class AnevTabulasiTest extends TestCase
             'rekomendasi' => 'Rekomendasi 3',
             'status_tinjut' => 'Selesai',
             'tindak_lanjut' => '<p>Selesai</p>',
+            'nilai_temuan' => 5000000,
             'status' => 'Final',
         ]);
 
@@ -302,7 +305,10 @@ class AnevTabulasiTest extends TestCase
 
         $completionResponse = $this->actingAs($user)->get(route('anev.dinas.penyelesaian-tabulasi'));
         $completionResponse->assertOk()
-            ->assertSee('Rekap Status Per Dinas - Tahap')
+            ->assertSee('Rekap Status Per ')
+            ->assertSee('Rekap Nilai Temuan Per ')
+            ->assertSee('Tabel Temuan')
+            ->assertSee('Tabel Nilai Temuan')
             ->assertSee('TINDAK LANJUT')
             ->assertSee('STATUS UJI NILAI')
             ->assertSee('JENIS TABULASI')
@@ -323,6 +329,12 @@ class AnevTabulasiTest extends TestCase
         $this->assertEquals(1, $dinasCompletion['konsultasi']);
         $this->assertEquals(1, $dinasCompletion['positif']);
         $this->assertEquals(5, $dinasCompletion['total']);
+        $this->assertEquals(1000000.0, $dinasCompletion['belum_nilai']);
+        $this->assertEquals(7500000.0, $dinasCompletion['sudah_nilai']);
+        $this->assertEquals(2500000.0, $dinasCompletion['koreksi_nilai']);
+        $this->assertEquals(5000000.0, $dinasCompletion['selesai_nilai']);
+        $this->assertEquals(8500000.0, $dinasCompletion['temuan_nilai']);
+        $this->assertEquals(8500000.0, $dinasCompletion['total_nilai']);
         $this->assertArrayHasKey('sub_units', $dinasCompletion);
         $subCompletion = collect($dinasCompletion['sub_units'])->firstWhere('nama_sub', 'Bidang Lalu Lintas');
         $this->assertNotNull($subCompletion);
@@ -334,6 +346,12 @@ class AnevTabulasiTest extends TestCase
         $this->assertEquals(1, $subCompletion['konsultasi']);
         $this->assertEquals(1, $subCompletion['positif']);
         $this->assertEquals(5, $subCompletion['total']);
+        $this->assertEquals(1000000.0, $subCompletion['belum_nilai']);
+        $this->assertEquals(7500000.0, $subCompletion['sudah_nilai']);
+        $this->assertEquals(2500000.0, $subCompletion['koreksi_nilai']);
+        $this->assertEquals(5000000.0, $subCompletion['selesai_nilai']);
+        $this->assertEquals(8500000.0, $subCompletion['temuan_nilai']);
+        $this->assertEquals(8500000.0, $subCompletion['total_nilai']);
 
         // Assert Sub Units in satker row
         $this->assertNotEmpty($satkerDinas['sub_units']);
