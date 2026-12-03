@@ -25,6 +25,18 @@ class AnevDummyTemuanSeeder extends Seeder
         // 1. Ambil data tim lengkap beserta ketua tim, dalnis, daltu, dan anggota auditor
         /** @var Collection<int, Tim> $tims */
         $tims = Tim::with(['ketuaTim', 'dalnis', 'daltu', 'auditors'])->get()->keyBy('id');
+        $resolveTim = static function (string $lingkup, string $nama): Tim {
+            $tim = Tim::query()
+                ->where('lingkup', $lingkup)
+                ->where('nama_tim', 'like', "%{$nama}%")
+                ->first();
+
+            if (! $tim) {
+                throw new \RuntimeException("Tim {$lingkup} dengan nama {$nama} tidak ditemukan.");
+            }
+
+            return $tim;
+        };
 
         // Bersihkan data temuan dan KKA dummy anev sebelumnya agar idempoten
         DB::table('kka_tabulasis')->where('jenis_tabulasi', 'Temuan')->delete();
@@ -47,30 +59,31 @@ class AnevDummyTemuanSeeder extends Seeder
 
         // 2. Definisi Satker Dinas & Kecamatan untuk Tahap 1
         $dinasList = [
-            ['id' => 51, 'tim_id' => 2, 'alias' => 'DINKES'],
-            ['id' => 37, 'tim_id' => 3, 'alias' => 'DISDIKBUD'],
-            ['id' => 60, 'tim_id' => 4, 'alias' => 'DBMBK'],
-            ['id' => 165, 'tim_id' => 7, 'alias' => 'DISHUB'],
-            ['id' => 257, 'tim_id' => 8, 'alias' => 'BPKAD'],
+            ['id' => 51, 'tim_nama' => 'Dinas Kesehatan', 'alias' => 'DINKES'],
+            ['id' => 37, 'tim_nama' => 'Dinas Pendidikan', 'alias' => 'DISDIKBUD'],
+            ['id' => 60, 'tim_nama' => 'Dinas Bina Marga', 'alias' => 'DBMBK'],
+            ['id' => 165, 'tim_nama' => 'Dinas Perhubungan', 'alias' => 'DISHUB'],
+            ['id' => 257, 'tim_nama' => 'Badan Pengelolaan Keuangan', 'alias' => 'BPKAD'],
         ];
 
         $kecamatanList = [
-            ['id' => 320, 'tim_id' => 9, 'alias' => 'KEC-GS'],
-            ['id' => 329, 'tim_id' => 10, 'alias' => 'KEC-TB'],
-            ['id' => 338, 'tim_id' => 11, 'alias' => 'KEC-SA'],
-            ['id' => 347, 'tim_id' => 12, 'alias' => 'KEC-BRN'],
-            ['id' => 356, 'tim_id' => 13, 'alias' => 'KEC-BK'],
-            ['id' => 374, 'tim_id' => 14, 'alias' => 'KEC-KL'],
+            ['id' => 320, 'tim_nama' => 'Kec. Gunung Sugih', 'alias' => 'KEC-GS'],
+            ['id' => 329, 'tim_nama' => 'Kec. Terbanggi Besar', 'alias' => 'KEC-TB'],
+            ['id' => 338, 'tim_nama' => 'Kec. Seputih Agung', 'alias' => 'KEC-SA'],
+            ['id' => 347, 'tim_nama' => 'Kec. Bumi Ratu Nuban', 'alias' => 'KEC-BRN'],
+            ['id' => 356, 'tim_nama' => 'Kec. Bekri', 'alias' => 'KEC-BK'],
+            ['id' => 374, 'tim_nama' => 'Kec. Kalirejo', 'alias' => 'KEC-KL'],
         ];
 
         // 3. Setup Sprins Tahap 1 (Periode 2026-03-03 s.d 2026-11-28)
         $sprinMap = [];
 
         foreach ($dinasList as $item) {
-            $tim = $tims->get($item['tim_id']);
-            $katimId = $tim?->ketua_tim_id ?? 48;
-            $dalnisId = $tim?->dalnis_id ?? 40;
-            $daltuId = $tim?->daltu_id ?? 33;
+            $tim = $resolveTim('Dinas', $item['tim_nama']);
+            $timId = $tim->id;
+            $katimId = $tim->ketua_tim_id;
+            $dalnisId = $tim->dalnis_id;
+            $daltuId = $tim->daltu_id;
 
             $sprinPayload = [
                 'user_id' => $katimId,
@@ -78,7 +91,7 @@ class AnevDummyTemuanSeeder extends Seeder
                 'no_surat_pemberitahuan' => "SP-ANEV/DINAS/{$item['alias']}/I/2026",
                 'tgl_mulai' => '2026-03-03',
                 'tgl_akhir' => '2026-11-28',
-                'tim_id' => $item['tim_id'],
+                'tim_id' => $timId,
                 'katim' => $katimId,
                 'dalnis' => $dalnisId,
                 'daltu' => $daltuId,
@@ -106,10 +119,11 @@ class AnevDummyTemuanSeeder extends Seeder
         }
 
         foreach ($kecamatanList as $item) {
-            $tim = $tims->get($item['tim_id']);
-            $katimId = $tim?->ketua_tim_id ?? 100;
-            $dalnisId = $tim?->dalnis_id ?? 94;
-            $daltuId = $tim?->daltu_id ?? 88;
+            $tim = $resolveTim('Kecamatan', $item['tim_nama']);
+            $timId = $tim->id;
+            $katimId = $tim->ketua_tim_id;
+            $dalnisId = $tim->dalnis_id;
+            $daltuId = $tim->daltu_id;
 
             $sprinPayload = [
                 'user_id' => $katimId,
@@ -117,7 +131,7 @@ class AnevDummyTemuanSeeder extends Seeder
                 'no_surat_pemberitahuan' => "SP-ANEV/KEC/{$item['alias']}/I/2026",
                 'tgl_mulai' => '2026-03-03',
                 'tgl_akhir' => '2026-11-28',
-                'tim_id' => $item['tim_id'],
+                'tim_id' => $timId,
                 'katim' => $katimId,
                 'dalnis' => $dalnisId,
                 'daltu' => $daltuId,

@@ -52,6 +52,7 @@
                 ['label' => 'User', 'icon' => 'user', 'href' => route('master.user.index'), 'active' => request()->routeIs('master.user.*')],
                 ['label' => 'Tim', 'icon' => 'user-group', 'href' => route('master.tim.index'), 'active' => request()->routeIs('master.tim.*')],
                 ['label' => 'Perangkat Daerah', 'icon' => 'building-2', 'href' => route('master.wilayah.index'), 'active' => request()->routeIs('master.wilayah.*')],
+                ['label' => 'SOTK', 'icon' => 'building-2', 'href' => route('master.sotk.index'), 'active' => request()->routeIs('master.sotk.*')],
                 ['label' => 'Template', 'icon' => 'notepad-text-dashed', 'open' => request()->routeIs('master.template.*'), 'children' => [
                     'Taklimat',
                     ['label' => 'PKA', 'href' => route('master.template.pka.index'), 'active' => request()->routeIs('master.template.pka.*')],

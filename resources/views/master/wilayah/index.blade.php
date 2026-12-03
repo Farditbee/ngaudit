@@ -1,11 +1,10 @@
 <x-admin-layout :breadcrumbs="['Data Master', 'Perangkat Daerah']">
     <div class="space-y-6" x-data="wilayahDataTable(@js($tableConfig))">
-        {{-- Header --}}
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div class="flex flex-col gap-1">
-                <h1 class="text-2xl font-semibold tracking-tight">Data Wilayah & Perangkat Daerah</h1>
+                <h1 class="text-2xl font-semibold tracking-tight">Data Wilayah &amp; Perangkat Daerah</h1>
                 <p class="text-sm text-neutral-500 dark:text-neutral-400">
-                    Hierarki struktur perangkat daerah Kabupaten Lampung Tengah (Kepala Daerah, Dinas, Badan, Kecamatan, Bidang, Seksi, dan Sub Bagian).
+                    Hierarki struktur perangkat daerah Kabupaten Lampung Tengah berdasarkan wilayah induk dan sub-wilayah.
                 </p>
             </div>
 
@@ -19,89 +18,66 @@
             </button>
         </div>
 
-
-        {{-- DataTable --}}
-        <x-data-table
-            searchPlaceholder="Cari kode atau nama wilayah..."
-            emptyMessage="Tidak ada data wilayah yang ditemukan."
-        >
-            <x-slot:filters>
-                <div class="grid gap-4 md:grid-cols-3">
-                    <x-searchable-select
-                        label="Provinsi"
-                        placeholder="Semua Provinsi"
-                        itemsExpr="provinces"
-                        valueModel="provinceCode"
-                        changeAction="onProvinceChange()"
-                    />
-
-                    <div x-show="provinceCode !== ''" x-cloak x-transition.opacity>
-                        <x-searchable-select
-                            label="Kabupaten / Kota"
-                            placeholder="Semua Kabupaten/Kota"
-                            itemsExpr="cities"
-                            valueModel="cityCode"
-                            changeAction="onCityChange()"
-                        />
-                    </div>
-
-                    <div x-show="cityCode !== ''" x-cloak x-transition.opacity>
-                        <x-searchable-select
-                            label="Kecamatan"
-                            placeholder="Semua Kecamatan"
-                            itemsExpr="districts"
-                            valueModel="districtCode"
-                            changeAction="onDistrictChange()"
-                        />
-                    </div>
+        <div x-data="{ activeScope: 'dinas' }" class="rounded-xl border border-neutral-200 bg-white p-5 shadow-2xs dark:border-neutral-800 dark:bg-neutral-950">
+            <div class="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-4 dark:border-neutral-800">
+                <div>
+                    <h2 class="text-sm font-bold text-neutral-900 dark:text-neutral-100">Hierarki Wilayah dan Perangkat Daerah</h2>
+                    <p class="mt-1 text-xs text-neutral-500 dark:text-neutral-400">Pilih lingkup untuk melihat struktur Dinas atau Kecamatan secara nested.</p>
                 </div>
-
-                <div class="mt-3 flex justify-end" x-show="provinceCode !== ''" x-cloak>
-                    <button
-                        type="button"
-                        x-on:click="resetFilters()"
-                        class="inline-flex h-8 items-center gap-1.5 rounded-md border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 shadow-xs hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-300 dark:hover:bg-neutral-800"
-                    >
-                        <x-lucide-rotate-ccw class="h-3.5 w-3.5" />
-                        <span>Reset Filter</span>
-                    </button>
+                <div class="rounded-md bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-700 dark:bg-sky-950/40 dark:text-sky-300">
+                    {{ $jumlahUnit }} unit terdaftar
                 </div>
-            </x-slot:filters>
+            </div>
 
-            <template x-for="(row, rIndex) in rows" :key="row.code + '-' + rIndex">
-                <tr
-                    class="border-b border-neutral-200 transition-colors hover:bg-neutral-100/60 last:border-b-0 dark:border-neutral-800 dark:hover:bg-neutral-800/40"
-                    :class="rIndex % 2 === 0 ? 'bg-neutral-50/50 dark:bg-neutral-900/20' : 'bg-white dark:bg-neutral-950'"
+            <div class="mb-5 flex gap-2 border-b border-neutral-200 pb-3 dark:border-neutral-800">
+                <button
+                    type="button"
+                    x-on:click="activeScope = 'dinas'"
+                    class="rounded-md border px-4 py-2 text-xs font-semibold transition-colors"
+                    x-bind:class="activeScope === 'dinas'
+                        ? 'border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-900'
+                        : 'border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-400 dark:hover:bg-neutral-900'"
                 >
-                    <td class="whitespace-nowrap border-r border-neutral-200 px-4 py-3 text-center text-neutral-600 dark:border-neutral-800 dark:text-neutral-400" x-text="row.DT_RowIndex"></td>
-                    <td class="whitespace-nowrap border-r border-neutral-200 px-4 py-3 font-mono text-neutral-900 dark:border-neutral-800 dark:text-neutral-100" x-text="row.code"></td>
-                    <td class="whitespace-nowrap border-r border-neutral-200 px-4 py-3 text-neutral-800 dark:border-neutral-800 dark:text-neutral-200" x-text="row.province_name"></td>
-                    <td class="whitespace-nowrap border-r border-neutral-200 px-4 py-3 text-neutral-800 dark:border-neutral-800 dark:text-neutral-200" x-text="row.city_name"></td>
-                    <td class="whitespace-nowrap border-r border-neutral-200 px-4 py-3 text-neutral-800 dark:border-neutral-800 dark:text-neutral-200" x-text="row.district_name"></td>
-                    <td class="whitespace-nowrap border-r border-neutral-200 px-4 py-3 text-neutral-800 dark:border-neutral-800 dark:text-neutral-200" x-text="row.village_name"></td>
-                    <td class="whitespace-nowrap px-4 py-3 text-center">
-                        <div class="inline-flex items-center justify-center gap-1">
-                            <button
-                                type="button"
-                                x-on:click="openEditModal(row)"
-                                class="inline-flex h-8 w-8 items-center justify-center rounded-md border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
-                                title="Edit Wilayah"
-                            >
-                                <x-lucide-pencil class="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                                type="button"
-                                x-on:click="confirmDelete(row)"
-                                class="inline-flex h-8 w-8 items-center justify-center rounded-md border border-red-200 bg-white text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:bg-neutral-900 dark:text-red-400 dark:hover:bg-red-950/40"
-                                title="Hapus Wilayah"
-                            >
-                                <x-lucide-trash-2 class="h-3.5 w-3.5" />
-                            </button>
-                        </div>
-                    </td>
-                </tr>
-            </template>
-        </x-data-table>
+                    DINAS / BADAN / OPD ({{ count($dinasPohon) }})
+                </button>
+                <button
+                    type="button"
+                    x-on:click="activeScope = 'kecamatan'"
+                    class="rounded-md border px-4 py-2 text-xs font-semibold transition-colors"
+                    x-bind:class="activeScope === 'kecamatan'
+                        ? 'border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-900'
+                        : 'border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-400 dark:hover:bg-neutral-900'"
+                >
+                    KECAMATAN ({{ count($kecamatanPohon) }})
+                </button>
+            </div>
+
+            <div x-show="activeScope === 'dinas'" x-cloak class="overflow-x-auto">
+                <div class="mb-3 text-xs font-semibold text-neutral-700 dark:text-neutral-300">Struktur Dinas / Badan / OPD</div>
+                <ul class="min-w-[860px] space-y-2">
+                    @forelse ($dinasPohon as $unit)
+                        @include('master.wilayah._node', ['unit' => $unit])
+                    @empty
+                        <li class="rounded-lg border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 dark:border-neutral-700 dark:text-neutral-400">
+                            Belum ada data Dinas / Badan / OPD.
+                        </li>
+                    @endforelse
+                </ul>
+            </div>
+
+            <div x-show="activeScope === 'kecamatan'" x-cloak class="overflow-x-auto">
+                <div class="mb-3 text-xs font-semibold text-neutral-700 dark:text-neutral-300">Struktur Kecamatan</div>
+                <ul class="min-w-[860px] space-y-2">
+                    @forelse ($kecamatanPohon as $unit)
+                        @include('master.wilayah._node', ['unit' => $unit])
+                    @empty
+                        <li class="rounded-lg border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 dark:border-neutral-700 dark:text-neutral-400">
+                            Belum ada data Kecamatan.
+                        </li>
+                    @endforelse
+                </ul>
+            </div>
+        </div>
 
         <x-master.wilayah-modals />
     </div>

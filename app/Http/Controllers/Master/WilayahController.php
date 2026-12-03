@@ -8,6 +8,7 @@ use App\Http\Requests\Master\WilayahRequest;
 use App\Models\StrukturPerangkatDaerah;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -29,9 +30,99 @@ class WilayahController extends Controller
             ->orderBy('id')
             ->get(['kode_wilayah as code', 'nama_unit as name']);
 
-        $tableConfig = $dataTable->config($provinces);
+        $units = StrukturPerangkatDaerah::query()
+            ->orderBy('kode_wilayah')
+            ->get();
 
-        return view('master.wilayah.index', compact('provinces', 'tableConfig'));
+        $tableConfig = $dataTable->config($provinces);
+        $tableConfig['nestedMode'] = true;
+
+        $dinasRoots = $units->filter(fn (StrukturPerangkatDaerah $unit): bool => $unit->level === 1 && $unit->jenis_unit !== 'Kecamatan');
+        $kecamatanRoots = $units->filter(fn (StrukturPerangkatDaerah $unit): bool => $unit->level === 1 && $unit->jenis_unit === 'Kecamatan');
+
+        return view('master.wilayah.index', [
+            'provinces' => $provinces,
+            'tableConfig' => $tableConfig,
+            'dinasPohon' => $this->buildTree($units, $dinasRoots),
+            'kecamatanPohon' => $this->buildTree($units, $kecamatanRoots),
+            'jumlahUnit' => $units->count(),
+        ]);
+    }
+
+    /**
+     * @param  Collection<int, StrukturPerangkatDaerah>  $units
+     * @param  Collection<int, StrukturPerangkatDaerah>  $roots
+     * @return list<array<string, mixed>>
+     */
+    protected function buildTree(Collection $units, Collection $roots): array
+    {
+        $byParent = $units->groupBy(fn (StrukturPerangkatDaerah $unit): int => (int) ($unit->parent_id ?? 0));
+
+        $build = function (int $parentId) use (&$build, $byParent): array {
+            return $byParent->get($parentId, collect())->map(function (StrukturPerangkatDaerah $unit) use (&$build): array {
+                return [
+                    ...$this->toTreeNode($unit),
+                    'children' => $build((int) $unit->id),
+                ];
+            })->values()->all();
+        };
+
+        $buildNode = function (StrukturPerangkatDaerah $unit) use (&$buildNode, $build): array {
+            return [
+                ...$this->toTreeNode($unit),
+                'children' => $build((int) $unit->id),
+            ];
+        };
+
+        return $roots->map($buildNode)->values()->all();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function toTreeNode(StrukturPerangkatDaerah $unit): array
+    {
+        $rawCode = (string) $unit->kode_wilayah;
+
+        return [
+            'id' => $unit->id,
+            'parent_id' => $unit->parent_id,
+            'raw_code' => $rawCode,
+            'code' => $this->formatCode($rawCode),
+            'level' => match ($unit->level) {
+                0 => 'root',
+                1 => 'province',
+                2 => 'city',
+                3 => 'district',
+                default => 'village',
+            },
+            'level_label' => match ($unit->level) {
+                0 => 'Kepala Daerah',
+                1 => $unit->jenis_unit === 'Kecamatan' ? 'Kecamatan' : 'Dinas / Badan / OPD',
+                2 => 'Satker / Bidang / Bagian',
+                3 => 'Sub Bagian / Seksi / Unit',
+                default => 'Sub Unit',
+            },
+            'name' => $unit->nama_unit,
+            'jenis_unit' => $unit->jenis_unit,
+            'province_code' => substr($rawCode, 0, 2),
+            'city_code' => strlen($rawCode) >= 4 ? substr($rawCode, 0, 4) : '',
+            'district_code' => strlen($rawCode) >= 6 ? substr($rawCode, 0, 6) : '',
+            'province_name' => $unit->provinsi ?? '',
+            'city_name' => $unit->kabupaten_kota ?? '',
+            'district_name' => $unit->kecamatan ?? '',
+            'village_name' => $unit->desa_kelurahan ?? '',
+        ];
+    }
+
+    protected function formatCode(string $code): string
+    {
+        return match (strlen($code)) {
+            10 => substr($code, 0, 2).'.'.substr($code, 2, 2).'.'.substr($code, 4, 2).'.'.substr($code, 6, 4),
+            6 => substr($code, 0, 2).'.'.substr($code, 2, 2).'.'.substr($code, 4, 2),
+            4 => substr($code, 0, 2).'.'.substr($code, 2, 2),
+            default => $code,
+        };
     }
 
     public function store(WilayahRequest $request): JsonResponse
@@ -245,6 +336,11 @@ class WilayahController extends Controller
         $parent = (string) $request->query('parent');
 
         $items = match ($type) {
+            'provinces' => DB::table('struktur_perangkat_daerah')
+                ->whereRaw('LENGTH(kode_wilayah) = 2')
+                ->whereNull('deleted_at')
+                ->orderBy('kode_wilayah')
+                ->get(['kode_wilayah as code', 'nama_unit as name']),
             'cities' => DB::table('struktur_perangkat_daerah')
                 ->where('kode_wilayah', 'like', $parent.'%')
                 ->whereRaw('LENGTH(kode_wilayah) = 4')

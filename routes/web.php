@@ -12,6 +12,7 @@ use App\Http\Controllers\Audit\TindakLanjutAuditeeController;
 use App\Http\Controllers\Master\KodeController;
 use App\Http\Controllers\Master\KriteriaController;
 use App\Http\Controllers\Master\PlottingController;
+use App\Http\Controllers\Master\SotkController;
 use App\Http\Controllers\Master\SubKodeController;
 use App\Http\Controllers\Master\TemplateKkaController;
 use App\Http\Controllers\Master\TemplateLangkahKerjaController;
@@ -52,6 +53,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/master/wilayah', [WilayahController::class, 'store'])->name('master.wilayah.store');
     Route::put('/master/wilayah/{level}/{code}', [WilayahController::class, 'update'])->name('master.wilayah.update');
     Route::delete('/master/wilayah/{level}/{code}', [WilayahController::class, 'destroy'])->name('master.wilayah.destroy');
+
+    Route::get('/master/sotk', [SotkController::class, 'index'])->name('master.sotk.index');
 
     Route::prefix('master')->where(['jenis' => implode('|', Kode::JENIS)])->group(function () {
         Route::get('/kode/{jenis}', [KodeController::class, 'index'])->name('master.kode.index');

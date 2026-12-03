@@ -146,6 +146,9 @@ function getBaseDataTableState(config) {
         indexUrl: config.indexUrl,
         storeUrl: config.storeUrl,
         baseUrl: config.baseUrl,
+        nestedMode: Boolean(config.nestedMode),
+        nestedRows: config.nestedRows || [],
+        nestedExpanded: {},
     };
 }
 
@@ -408,6 +411,113 @@ export function registerDataTables(Alpine) {
         },
         errors: {},
 
+        init() {
+            if (this.nestedMode) {
+                this.rows = this.nestedRows;
+                this.loading = false;
+                this.syncNestedCounts();
+
+                return;
+            }
+
+            this.fetchData();
+        },
+
+        nestedHasActiveFilters() {
+            return Boolean(this.search || this.provinceCode || this.cityCode || this.districtCode);
+        },
+        nestedRowMatches(row) {
+            const rawCode = String(row.raw_code || '');
+            const search = String(this.search || '').trim().toLowerCase();
+            const inProvince = !this.provinceCode || rawCode.startsWith(this.provinceCode);
+            const inCity = !this.cityCode || rawCode.startsWith(this.cityCode);
+            const inDistrict = !this.districtCode || rawCode.startsWith(this.districtCode);
+
+            if (!inProvince || !inCity || !inDistrict) {
+                return false;
+            }
+
+            if (!search) {
+                return true;
+            }
+
+            return [row.code, row.raw_code, row.name, row.jenis_unit, row.level_label]
+                .filter(Boolean)
+                .some((value) => String(value).toLowerCase().includes(search));
+        },
+        nestedHasMatchingDescendant(row) {
+            return this.nestedRows
+                .filter((candidate) => candidate.parent_id === row.id)
+                .some((child) => this.nestedRowMatches(child) || this.nestedHasMatchingDescendant(child));
+        },
+        nestedFlattenedRows() {
+            const flattened = [];
+            const append = (parentId, depth) => {
+                this.nestedRows
+                    .filter((row) => row.parent_id === parentId)
+                    .forEach((row) => {
+                        const hasChildren = this.nestedRows.some((child) => child.parent_id === row.id);
+                        const matches = this.nestedRowMatches(row);
+                        const hasMatchingDescendant = this.nestedHasMatchingDescendant(row);
+
+                        if (!matches && !hasMatchingDescendant) {
+                            return;
+                        }
+
+                        const expanded = Boolean(this.nestedExpanded[row.id]);
+                        flattened.push({ ...row, depth, has_children: hasChildren, expanded });
+
+                        if (hasChildren && (expanded || this.nestedHasActiveFilters())) {
+                            append(row.id, depth + 1);
+                        }
+                    });
+            };
+
+            append(null, 0);
+
+            return flattened;
+        },
+        get nestedVisibleRows() {
+            const flattened = this.nestedFlattenedRows();
+            const start = (this.page - 1) * this.perPage;
+
+            return flattened.slice(start, start + this.perPage);
+        },
+        syncNestedCounts() {
+            this.filtered = this.nestedFlattenedRows().length;
+            this.total = this.nestedRows.length;
+
+            if (this.page > this.totalPages()) {
+                this.page = this.totalPages();
+            }
+        },
+        toggleNestedRow(id) {
+            this.nestedExpanded[id] = !this.nestedExpanded[id];
+            this.syncNestedCounts();
+        },
+        refreshWilayahData() {
+            if (this.nestedMode) {
+                window.location.reload();
+
+                return;
+            }
+
+            this.fetchData();
+        },
+        onSearchInput() {
+            this.page = 1;
+            this.nestedMode ? this.syncNestedCounts() : this.fetchData();
+        },
+        onPerPageChange() {
+            this.page = 1;
+            this.nestedMode ? this.syncNestedCounts() : this.fetchData();
+        },
+        goToPage(p) {
+            if (p === '...' || p < 1 || p > this.totalPages() || p === this.page) return;
+            this.page = p;
+            this.nestedMode ? this.syncNestedCounts() : this.fetchData();
+        },
+
         get parentCodePrefix() {
             if (this.form.level === 'city') return this.form.province_code || '';
             if (this.form.level === 'district') return this.form.city_code || '';
@@ -443,7 +553,7 @@ export function registerDataTables(Alpine) {
             this.cities = [];
             this.districts = [];
             this.page = 1;
-            this.fetchData();
+            this.nestedMode ? this.syncNestedCounts() : this.fetchData();
             if (this.provinceCode) {
                 this.cities = await this.fetchOptions('cities', this.provinceCode);
             }
@@ -452,14 +562,14 @@ export function registerDataTables(Alpine) {
             this.districtCode = '';
             this.districts = [];
             this.page = 1;
-            this.fetchData();
+            this.nestedMode ? this.syncNestedCounts() : this.fetchData();
             if (this.cityCode) {
                 this.districts = await this.fetchOptions('districts', this.cityCode);
             }
         },
         onDistrictChange() {
             this.page = 1;
-            this.fetchData();
+            this.nestedMode ? this.syncNestedCounts() : this.fetchData();
         },
         resetFilters() {
             this.provinceCode = '';
@@ -469,7 +579,7 @@ export function registerDataTables(Alpine) {
             this.districts = [];
             this.search = '';
             this.page = 1;
-            this.fetchData();
+            this.nestedMode ? this.syncNestedCounts() : this.fetchData();
         },
         async openCreateModal() {
             this.editingTarget = null;
@@ -606,7 +716,7 @@ export function registerDataTables(Alpine) {
                 if (this.form.level === 'province') {
                     await this.refreshProvinces();
                 }
-                this.fetchData();
+                this.refreshWilayahData();
             } catch (e) {
                 console.error(e);
             } finally {
@@ -711,7 +821,7 @@ export function registerDataTables(Alpine) {
                 if (this.rows.length === 1 && this.page > 1) {
                     this.page--;
                 }
-                this.fetchData();
+                this.refreshWilayahData();
             } catch (e) {
                 console.error(e);
                 this.deleteError = this.deleteError || 'Terjadi kesalahan saat menghapus data.';
