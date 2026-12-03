@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Anev;
 
+use App\DataTables\Anev\AnevKodeTemuanDataTable;
 use App\Http\Controllers\Controller;
 use App\Models\StrukturPerangkatDaerah;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -25,6 +27,48 @@ class AnevTabulasiController extends Controller
     public function kecamatan(Request $request): View
     {
         return $this->renderView($request, 'Kecamatan');
+    }
+
+    /**
+     * Tampilkan Anev Per Kode Temuan untuk lingkup Dinas.
+     */
+    public function dinasKodeTemuan(Request $request, AnevKodeTemuanDataTable $dataTable): View|JsonResponse
+    {
+        return $this->renderKodeTemuanView($request, 'Dinas', $dataTable);
+    }
+
+    /**
+     * Tampilkan Anev Per Kode Temuan untuk lingkup Kecamatan.
+     */
+    public function kecamatanKodeTemuan(Request $request, AnevKodeTemuanDataTable $dataTable): View|JsonResponse
+    {
+        return $this->renderKodeTemuanView($request, 'Kecamatan', $dataTable);
+    }
+
+    /**
+     * Render view Anev Per Kode Temuan dan endpoint datatablenya.
+     */
+    protected function renderKodeTemuanView(Request $request, string $lingkup, AnevKodeTemuanDataTable $dataTable): View|JsonResponse
+    {
+        if ($request->ajax() || $request->wantsJson()) {
+            return $dataTable->toJson($request, $lingkup);
+        }
+
+        $filters = array_filter([
+            'tahap' => in_array((string) $request->query('tahap', '1'), ['1', '2'], true)
+                ? (string) $request->query('tahap', '1')
+                : '1',
+            'dari' => $request->query('dari'),
+            'sampai' => $request->query('sampai'),
+            'jenis_audit' => $request->query('jenis_audit'),
+        ], fn (mixed $value): bool => $value !== null && $value !== '');
+
+        return view('anev.kode-temuan', [
+            'lingkup' => $lingkup,
+            'activeTahap' => (int) $filters['tahap'],
+            'filters' => $filters,
+            'tableConfig' => $dataTable->config($lingkup, $filters),
+        ]);
     }
 
     /**

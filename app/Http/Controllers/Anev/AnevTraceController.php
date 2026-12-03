@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Anev;
 
 use App\Http\Controllers\Controller;
 use App\Models\KkaTabulasi;
+use App\Models\Kode;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -46,6 +47,10 @@ class AnevTraceController extends Controller
         $subUnitFilter = $request->query('sub_unit');
         $bidangFilter = $request->query('bidang');
         $statusFilter = $request->query('status_tinjut');
+        $kodeTemuanId = (int) $request->query(
+            'kode_temuan_id',
+            $request->query('amp;kode_temuan_id', 0)
+        );
         $dariFilter = $request->query('dari');
         $sampaiFilter = $request->query('sampai');
         $jenisAuditFilter = $request->query('jenis_audit');
@@ -91,6 +96,9 @@ class AnevTraceController extends Controller
         $query = KkaTabulasi::query()
             ->where('kka_tabulasis.jenis_tabulasi', 'Temuan')
             ->whereNull('kka_tabulasis.deleted_at')
+            ->when($kodeTemuanId > 0, function ($query) use ($kodeTemuanId): void {
+                $query->where('kka_tabulasis.kode_temuan_id', $kodeTemuanId);
+            })
             ->whereHas('kka', function ($qKka) use ($lingkup, $tahap, $dariFilter, $sampaiFilter, $jenisAuditFilter) {
                 $qKka->whereNull('deleted_at');
 
@@ -150,7 +158,11 @@ class AnevTraceController extends Controller
             ? $this->normalizeBidang((string) $bidangFilter)
             : null;
 
-        $filtered = $rawResults->filter(function (KkaTabulasi $t) use ($satkerFilter, $subUnitFilter, $normalizedBidangTarget, $statusFilter) {
+        $filtered = $rawResults->filter(function (KkaTabulasi $t) use ($kodeTemuanId, $satkerFilter, $subUnitFilter, $normalizedBidangTarget, $statusFilter) {
+            if ($kodeTemuanId > 0 && (int) $t->kode_temuan_id !== $kodeTemuanId) {
+                return false;
+            }
+
             $sprinSatker = $t->kka?->pka?->sprin?->strukturPerangkatDaerah?->nama_unit;
             $kkaSatker = $t->kka?->auditeePerangkatDaerah?->nama_unit;
             $kkaParent = $t->kka?->auditeePerangkatDaerah?->parent?->nama_unit;
@@ -231,6 +243,12 @@ class AnevTraceController extends Controller
             ? $this->normalizeBidang((string) $bidangFilter)
             : 'SEMUA';
 
+        $kodeTemuanDisplay = $kodeTemuanId > 0
+            ? Kode::query()
+                ->where('jenis', Kode::JENIS_TEMUAN)
+                ->find($kodeTemuanId)?->label()
+            : null;
+
         $auditiDisplay = ! empty($satkerFilter) && strtoupper($satkerFilter) !== 'SEMUA'
             ? trim($satkerFilter)
             : 'SEMUA';
@@ -248,6 +266,8 @@ class AnevTraceController extends Controller
             'subUnitFilter' => $subUnitFilter,
             'bidangFilter' => $bidangFilter,
             'statusFilter' => $statusFilter,
+            'kodeTemuanFilter' => $kodeTemuanId > 0 ? $kodeTemuanId : null,
+            'kodeTemuanDisplay' => $kodeTemuanDisplay,
             'dariFilter' => $dariFilter,
             'sampaiFilter' => $sampaiFilter,
             'jenisAuditFilter' => $jenisAuditFilter,

@@ -983,6 +983,16 @@ export function registerDataTables(Alpine) {
         },
     }));
 
+    Alpine.data('anevKodeTemuanDataTable', (config) => ({
+        ...getBaseDataTableState(config),
+        ...getBaseDataTableMethods(),
+        fixedFilters: config.filters || {},
+
+        extraFilterParams() {
+            return this.fixedFilters;
+        },
+    }));
+
     Alpine.data('plottingDataTable', (config) => ({
         ...getBaseDataTableState(config),
         ...getBaseDataTableMethods(),

@@ -165,6 +165,11 @@
                             STATUS: {{ $statusFilter }}
                         </span>
                     @endif
+                    @if ($kodeTemuanDisplay)
+                        <span class="inline-flex items-center rounded-full bg-blue-600 px-3 py-1 text-[11px] font-semibold text-white shadow-2xs">
+                            KODE TEMUAN: {{ $kodeTemuanDisplay }}
+                        </span>
+                    @endif
                 </div>
             </div>
 

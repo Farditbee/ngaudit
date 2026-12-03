@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Kka;
 use App\Models\KkaTabulasi;
+use App\Models\Kode;
 use App\Models\Pka;
 use App\Models\Sprin;
 use App\Models\StrukturPerangkatDaerah;
@@ -404,6 +405,7 @@ class AnevDummyTemuanSeeder extends Seeder
 
         // Nilai temuan realistis bervariasi
         $nilaiPool = [
+            0,
             12500000,
             24500000,
             18750000,
@@ -415,6 +417,29 @@ class AnevDummyTemuanSeeder extends Seeder
             50000000,
             14574000,
         ];
+
+        $kodeTemuanCodes = [
+            '01',
+            '02',
+            '03',
+            '04',
+            '05',
+            '06',
+            '07',
+            '08',
+            '09',
+            '10',
+        ];
+        $kodeTemuanMap = Kode::query()
+            ->where('jenis', Kode::JENIS_TEMUAN)
+            ->with(['subKodes', 'dependentKodes.subKodes'])
+            ->get()
+            ->keyBy('kode');
+        $kodeTinjut = Kode::query()
+            ->where('jenis', Kode::JENIS_TINJUT)
+            ->with('subKodes')
+            ->first();
+        $nilaiTemuanIndex = 0;
 
         foreach ($plan as $idx => $item) {
             $satkerId = $item['satker_id'];
@@ -491,7 +516,20 @@ class AnevDummyTemuanSeeder extends Seeder
             $uraianTemuan = $meta['temuan'][$idx % count($meta['temuan'])];
             $tindakLanjut = null;
             $statusTinjut = $status;
-            $nilaiTemuan = $nilaiPool[$idx % count($nilaiPool)];
+            $kodeTemuanKode = $kodeTemuanCodes[$idx % count($kodeTemuanCodes)];
+            $kodeTemuan = $kodeTemuanMap->get($kodeTemuanKode);
+
+            if (! $kodeTemuan) {
+                throw new \RuntimeException("Kode temuan {$kodeTemuanKode} belum tersedia.");
+            }
+
+            $subKodeTemuan = $kodeTemuan->subKodes->first();
+            $kodeSebab = $kodeTemuan->dependentKodes->firstWhere('jenis', Kode::JENIS_SEBAB);
+            $kodeAkibat = $kodeTemuan->dependentKodes->firstWhere('jenis', Kode::JENIS_AKIBAT);
+            $kodeRekomendasi = $kodeTemuan->dependentKodes->firstWhere('jenis', Kode::JENIS_REKOMENDASI);
+            $nilaiTemuan = in_array($kodeTemuanKode, KkaTabulasi::KODE_TEMUAN_WITH_NILAI, true)
+                ? $nilaiPool[$nilaiTemuanIndex++ % count($nilaiPool)]
+                : null;
 
             if ($status === 'Selesai') {
                 $tindakLanjut = '<p>Telah ditindaklanjuti secara tuntas sesuai dengan rekomendasi auditor.</p>';
@@ -505,26 +543,26 @@ class AnevDummyTemuanSeeder extends Seeder
                 'bidang' => $bidang,
                 'nomor' => sprintf('%02d', ($idx % 50) + 1),
                 'tipe_temuan' => 'Baru',
-                'kode_temuan_id' => 1,
-                'sub_kode_temuan_id' => 1,
+                'kode_temuan_id' => $kodeTemuan->id,
+                'sub_kode_temuan_id' => $subKodeTemuan?->id,
                 'nilai_temuan' => $nilaiTemuan,
                 'uraian_temuan' => $uraianTemuan,
                 'kriteria_id' => 1,
                 'uraian_kriteria' => '<p>Peraturan Pemerintah Nomor 12 Tahun 2019 tentang Pengelolaan Keuangan Daerah</p>',
-                'kode_sebab_id' => 1,
-                'sub_kode_sebab_id' => 1,
+                'kode_sebab_id' => $kodeSebab?->id,
+                'sub_kode_sebab_id' => $kodeSebab?->subKodes->first()?->id,
                 'uraian_sebab' => $meta['sebab'],
-                'kode_akibat_id' => 1,
-                'sub_kode_akibat_id' => 1,
+                'kode_akibat_id' => $kodeAkibat?->id,
+                'sub_kode_akibat_id' => $kodeAkibat?->subKodes->first()?->id,
                 'uraian_akibat' => $meta['akibat'],
-                'kode_rekomendasi_id' => 1,
-                'sub_kode_rekomendasi_id' => 1,
+                'kode_rekomendasi_id' => $kodeRekomendasi?->id,
+                'sub_kode_rekomendasi_id' => $kodeRekomendasi?->subKodes->first()?->id,
                 'uraian_rekomendasi' => $meta['rekomendasi'],
                 'auditor_id' => $assignedAuditor->id,
                 'status' => 'Final',
                 'status_tinjut' => $statusTinjut,
-                'kode_tinjut_id' => 1,
-                'sub_kode_tinjut_id' => 1,
+                'kode_tinjut_id' => $kodeTinjut?->id,
+                'sub_kode_tinjut_id' => $kodeTinjut?->subKodes->first()?->id,
                 'tindak_lanjut' => $tindakLanjut,
                 'nilai_pengembalian' => $status === 'Selesai' ? $nilaiTemuan : null,
                 'kesimpulan_tinjut' => $status === 'Selesai' ? '<p>Selesai sesuai rekomendasi</p>' : ($status === 'Koreksi' ? '<p>Perlu koreksi bukti</p>' : null),
