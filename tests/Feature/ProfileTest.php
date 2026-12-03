@@ -18,7 +18,44 @@ class ProfileTest extends TestCase
             ->actingAs($user)
             ->get('/profile');
 
-        $response->assertOk();
+        $response->assertOk()
+            ->assertSee('Edit Profil')
+            ->assertSee('Nama Lengkap')
+            ->assertSee('Cakupan Level', false)
+            ->assertSee('userDataTable', false);
+    }
+
+    public function test_user_can_update_their_own_account_from_the_profile_form(): void
+    {
+        $user = User::factory()->create([
+            'username' => 'old-profile-user',
+            'phone' => '081234567890',
+            'role' => 'Auditor',
+            'level' => 'Dinas',
+        ]);
+
+        $response = $this
+            ->actingAs($user)
+            ->putJson(route('master.user.update', $user), [
+                'name' => 'Updated Profile User',
+                'username' => 'updated-profile-user',
+                'email' => 'updated-profile@example.com',
+                'phone' => '089876543210',
+                'role' => 'Auditor',
+                'level' => 'Dinas',
+                'jabatan' => 'Auditor Utama',
+            ]);
+
+        $response->assertOk()
+            ->assertJsonPath('data.name', 'Updated Profile User');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'username' => 'updated-profile-user',
+            'email' => 'updated-profile@example.com',
+            'phone' => '089876543210',
+            'jabatan' => 'Auditor Utama',
+        ]);
     }
 
     public function test_profile_information_can_be_updated(): void

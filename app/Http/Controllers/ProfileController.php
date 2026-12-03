@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\DataTables\Master\UserDataTable;
 use App\Http\Requests\ProfileUpdateRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,10 +15,31 @@ class ProfileController extends Controller
     /**
      * Display the user's profile form.
      */
-    public function edit(Request $request): View
+    public function edit(Request $request, UserDataTable $dataTable): View
     {
+        $user = $request->user();
+        $profileConfig = $dataTable->config([], []);
+        $profileConfig['profileMode'] = true;
+        $profileConfig['updateUrl'] = route('master.user.update', $user);
+        $profileUser = [
+            'id' => $user->id,
+            'name' => $user->name,
+            'username' => $user->username,
+            'email' => $user->email,
+            'phone' => $user->phone,
+            'role' => $user->role,
+            'level' => $user->level,
+            'struktur_perangkat_daerah_id' => $user->struktur_perangkat_daerah_id,
+            'kode_wilayah' => $user->kode_wilayah,
+            'bidang' => $user->bidang,
+            'jabatan' => $user->jabatan,
+            'ttd_url' => $user->ttd_path ? asset('storage/'.$user->ttd_path) : null,
+        ];
+
         return view('profile.edit', [
-            'user' => $request->user(),
+            'user' => $user,
+            'profileConfig' => $profileConfig,
+            'profileUser' => $profileUser,
         ]);
     }
 

@@ -25,6 +25,10 @@ class UserRequest extends FormRequest
 
         $targetUser = $this->route('user');
         if ($targetUser instanceof User) {
+            if ($targetUser->id === $authUser->id) {
+                return true;
+            }
+
             return app(UserController::class)->canManageUser($authUser, $targetUser);
         }
 

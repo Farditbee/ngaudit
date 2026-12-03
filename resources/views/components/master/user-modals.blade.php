@@ -1,4 +1,9 @@
+@props(['profile' => false])
+
 {{-- Modal Tambah / Edit User --}}
+@if ($profile)
+<div class="rounded-xl border border-neutral-200 bg-white shadow-2xs dark:border-neutral-800 dark:bg-neutral-950">
+@else
 <div
     x-show="modalOpen"
     x-cloak
@@ -17,13 +22,19 @@
         x-transition
         class="relative z-10 my-8 w-full max-w-3xl overflow-visible rounded-xl border border-neutral-200 bg-white shadow-xl dark:border-neutral-800 dark:bg-neutral-950"
     >
+@endif
         <div class="flex items-center justify-between border-b border-neutral-200 px-6 py-4 dark:border-neutral-800">
             <div>
+                @if ($profile)
+                    <h2 class="text-base font-semibold text-neutral-900 dark:text-neutral-100">Edit Profil</h2>
+                @else
                 <h2 class="text-base font-semibold text-neutral-900 dark:text-neutral-100" x-text="editingId ? 'Edit Data User' : 'Tambah Data User'"></h2>
+                @endif
                 <p class="text-xs text-neutral-500 dark:text-neutral-400">
                     Lengkapi informasi akun, peran, serta cakupan wilayah kerja user.
                 </p>
             </div>
+            @if (! $profile)
             <button
                 type="button"
                 x-on:click="closeModal()"
@@ -31,9 +42,10 @@
             >
                 <x-lucide-x class="h-4 w-4" />
             </button>
+            @endif
         </div>
 
-        <form x-on:submit.prevent="saveUser()" class="max-h-[80vh] space-y-5 overflow-y-auto px-6 py-5">
+        <form x-on:submit.prevent="saveUser()" class="{{ $profile ? 'space-y-5 p-6' : 'max-h-[80vh] space-y-5 overflow-y-auto px-6 py-5' }}">
             {{-- Informasi Dasar --}}
             <div class="grid gap-4 sm:grid-cols-2">
                 {{-- 1. Nama Lengkap --}}
@@ -326,6 +338,14 @@
             </div>
 
             <div class="flex items-center justify-end gap-2 border-t border-neutral-200 pt-4 dark:border-neutral-800">
+                @if ($profile)
+                    <a
+                        href="{{ route('dashboard') }}"
+                        class="inline-flex h-9 items-center rounded-md border border-neutral-200 bg-white px-4 text-sm font-medium text-neutral-700 hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                    >
+                        Batal
+                    </a>
+                @else
                 <button
                     type="button"
                     x-on:click="closeModal()"
@@ -333,6 +353,7 @@
                 >
                     Batal
                 </button>
+                @endif
                 <button
                     type="submit"
                     x-bind:disabled="saving"
@@ -343,9 +364,14 @@
                 </button>
             </div>
         </form>
+@if ($profile)
+    </div>
+@else
     </div>
 </div>
+@endif
 
+@if (! $profile)
 {{-- Modal Konfirmasi Hapus --}}
 <div
     x-show="deleteModalOpen"
@@ -480,4 +506,5 @@
             </button>
         </div>
     </div>
-</div>
+    </div>
+@endif

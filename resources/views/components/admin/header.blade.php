@@ -34,10 +34,6 @@
                     </button>
                 </form>
             @endif
-            <div class="hidden items-center overflow-hidden rounded-md border border-neutral-200 dark:border-neutral-800 text-xs font-semibold md:flex">
-                <span class="flex items-center gap-1.5 bg-neutral-50 dark:bg-neutral-900 px-2.5 py-1.5"><x-lucide-star class="h-3.5 w-3.5" /> Star</span>
-                <span class="border-s border-neutral-200 dark:border-neutral-800 px-2.5 py-1.5">152</span>
-            </div>
             <button type="button" class="rounded-md p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800"
                 x-data="{ dark: document.documentElement.classList.contains('dark') }"
                 x-on:click="dark = !dark; document.documentElement.classList.toggle('dark', dark); localStorage.setItem('theme', dark ? 'dark' : 'light')"
@@ -45,7 +41,6 @@
                 <x-lucide-moon x-show="!dark" class="h-4 w-4" />
                 <x-lucide-sun x-show="dark" x-cloak class="h-4 w-4" />
             </button>
-            <button type="button" class="rounded-md p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800"><x-lucide-languages class="h-4 w-4" /><span class="sr-only">Language</span></button>
 
             <div class="relative" x-data="{ open: false }" x-on:click.outside="open = false">
                 <button type="button" x-on:click="open = !open" class="relative block rounded-full">

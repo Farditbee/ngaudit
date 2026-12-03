@@ -240,10 +240,10 @@
     }">
     <div class="flex h-[4.3125rem] shrink-0 items-center px-2">
         <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5 rounded-md px-2 group-[.rail]:lg:px-0">
-            <x-application-logo class="h-8 w-8 shrink-0" />
+            <img src="{{ asset('image/logo_lampung.png') }}" alt="Logo Lampung Tengah" class="h-10 w-8 shrink-0 object-contain" />
             <div class="flex flex-col items-start group-[.rail]:lg:hidden">
-                <span class="text-lg font-semibold leading-tight">{{ config('app.name') }}</span>
-                <span class="text-xs font-light">Dashboard Template</span>
+                <span class="text-lg font-semibold leading-tight">E-Audit</span>
+                <span class="text-xs font-light">Lampung Tengah</span>
             </div>
         </a>
     </div>

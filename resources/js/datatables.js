@@ -27,6 +27,7 @@ function getBaseDataTableMethods() {
             return pages;
         },
         init() {
+            if (this.profileMode) return;
             this.fetchData();
         },
         showFlash(message, type = 'success') {
@@ -1281,6 +1282,7 @@ export function registerDataTables(Alpine) {
         authRole: config.authRole || '',
         authPlottingId: config.authPlottingId ? String(config.authPlottingId) : '',
         authProvinceCode: config.authProvinceCode ? String(config.authProvinceCode) : '',
+        profileMode: Boolean(config.profileMode),
         canImpersonate: Boolean(config.canImpersonate),
         roles: config.roles || [],
         levels: config.levels || [],
@@ -1633,8 +1635,13 @@ export function registerDataTables(Alpine) {
                     throw new Error(json.message || 'Terjadi kesalahan saat menyimpan user.');
                 }
 
-                this.modalOpen = false;
                 this.showFlash(json.message || 'Data user berhasil disimpan.');
+                if (this.profileMode) {
+                    window.setTimeout(() => window.location.reload(), 250);
+                    return;
+                }
+
+                this.modalOpen = false;
                 this.fetchData();
             } catch (e) {
                 console.error(e);
